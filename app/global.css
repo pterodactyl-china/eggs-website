@@ -44,10 +44,11 @@
   background-color: rgba(255, 255, 255, 0.9);
 }
 
-/* Shiki dual themes (min-light base, min-dark on .dark) for the install script. */
+/* Shiki dual themes (min-light base, min-dark on .dark) for the install script.
+   Only text colours are overridden: the official `.well pre.shiki` rule keeps the
+   code background transparent so long lines stay uniform while scrolling. */
 html.dark .shiki,
 html.dark .shiki span {
   color: var(--shiki-dark) !important;
-  background-color: var(--shiki-dark-bg) !important;
 }
 
