@@ -5,6 +5,7 @@ import { SiteNav } from '@/kit/react/SiteNav';
 import { ClientActions } from '@/components/ClientActions';
 import { GithubMirrorSelect } from '@/components/GithubMirrorSelect';
 import { SearchDialog } from '@/components/SearchDialog';
+import { ThemeSwitch } from '@/components/ThemeSwitch';
 import metaData from '@/data/meta.json';
 import { LOCALE, t } from '@/lib/i18n';
 import { SITE_URL } from '@/lib/site';
@@ -27,6 +28,9 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
     return (
         <html lang={LOCALE === 'zh' ? 'zh-CN' : 'en'} suppressHydrationWarning>
+            <head>
+                <script dangerouslySetInnerHTML={{ __html: "(function(){try{var t=localStorage.getItem('theme')||'system';var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=t==='dark'||(t==='system'&&d);var r=document.documentElement;r.classList.toggle('light',!dark);r.classList.toggle('dark',dark);r.style.colorScheme=dark?'dark':'light';}catch(e){}})();" }} />
+            </head>
             <body className="flex min-h-screen flex-col">
                 <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-60 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ui focus:text-black">
                     {t('skip_content')}
@@ -48,7 +52,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                             <Search className="size-4 shrink-0 text-fg-faint" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                     </>
-                } actions={<GithubMirrorSelect />} />
+                } actions={<><ThemeSwitch /><GithubMirrorSelect /></>} />
                 <main id="main" className="w-full flex-1">
                     {children}
                 </main>

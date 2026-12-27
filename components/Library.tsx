@@ -54,8 +54,18 @@ export function Library({ items, meta, category, limit = 0 }: {
         steam: items.filter((i) => i.steam === 'steam').length,
     }), [items]);
 
+    // Fold punctuation to spaces so "Operation: Harsh Doorstop" matches the
+    // localized name, its English name_en and the ASCII slug alike.
+    const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const dataText = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const item of items) map.set(item.slug, normalize(item.data_text));
+        return map;
+    }, [items]);
+
     const matches = (item: EggSummary): boolean => {
-        const terms = state.q.toLowerCase().split(/\s+/).filter(Boolean);
+        const terms = normalize(state.q).split(/\s+/).filter(Boolean);
+        const haystack = dataText.get(item.slug) ?? '';
         const runtimes = item.data_runtimes.split('|');
         const steamOk = !state.steam.size
             || (state.steam.has('login') && item.steam === 'login')
@@ -63,7 +73,7 @@ export function Library({ items, meta, category, limit = 0 }: {
         return (!state.category.size || state.category.has(item.category))
             && (!state.runtime.size || runtimes.some((r) => state.runtime.has(r)))
             && steamOk
-            && terms.every((term) => item.data_text.includes(term));
+            && terms.every((term) => haystack.includes(term));
     };
 
     const sorted = useMemo(() => {

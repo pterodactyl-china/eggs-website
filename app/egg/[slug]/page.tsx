@@ -58,7 +58,10 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
     const variant = lightVariant(seed);
     const portsSummary = egg.ports_summary_short || egg.ports_summary || '—';
     const runtimeSummary = egg.runtime_labels.slice(0, 2).join(', ') || '—';
-    const installHtml = await codeToHtml(egg.install_script || '', { lang: 'bash', theme: 'min-dark' });
+    const installHtml = await codeToHtml(egg.install_script || '', {
+        lang: 'bash',
+        themes: { light: 'min-light', dark: 'min-dark' },
+    });
     const scriptLang = (egg.install_entrypoint.split('/').pop() || 'bash').split(/\s+/)[0] || 'bash';
 
     return (

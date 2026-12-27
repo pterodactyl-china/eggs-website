@@ -14,13 +14,19 @@ interface SearchDoc {
     content: string;
     breadcrumbs?: string[];
     tags?: string[];
+    keywords?: string;
     url: string;
 }
 
+// Fold punctuation/underscores/hyphens to spaces so an English query like
+// "Operation: Harsh Doorstop" still matches `Operation Harsh Doorstop` and the
+// slug `games-operation-harsh-doorstop`.
+function normalize(text: string): string {
+    return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function haystackOf(doc: SearchDoc): string {
-    return [doc.content, ...(doc.breadcrumbs ?? []), ...(doc.tags ?? []), doc.url]
-        .join(' ')
-        .toLowerCase();
+    return normalize([doc.content, ...(doc.breadcrumbs ?? []), ...(doc.tags ?? []), doc.keywords ?? '', doc.url].join(' '));
 }
 
 function matchesTerm(haystack: string, term: string): boolean {
@@ -114,7 +120,7 @@ export function SearchDialog({ recent }: { recent: EggsMeta['recent'] }) {
         return () => { document.documentElement.style.overflow = overflow; };
     }, [open]);
 
-    const terms = useMemo(() => query.trim().toLowerCase().split(/\s+/).filter(Boolean), [query]);
+    const terms = useMemo(() => normalize(query).split(/\s+/).filter(Boolean), [query]);
 
     const results = useMemo(() => {
         if (!terms.length) {
@@ -128,9 +134,9 @@ export function SearchDialog({ recent }: { recent: EggsMeta['recent'] }) {
             .map((doc) => ({ doc, haystack: haystackOf(doc) }))
             .filter(({ haystack }) => terms.every((term) => matchesTerm(haystack, term)))
             .map(({ doc, haystack }) => {
-                const lower = doc.content.toLowerCase();
+                const lower = normalize(doc.content);
                 const score = (doc.type === 'page' ? 100 : 0)
-                    + (lower === query.trim().toLowerCase() ? 50 : 0)
+                    + (lower === normalize(query) ? 50 : 0)
                     + (lower.startsWith(terms[0]) ? 20 : 0)
                     + (haystack.includes(terms[0]) && !lower.includes(terms[0]) ? 10 : 0)
                     - Math.min(lower.length, 200) / 20;

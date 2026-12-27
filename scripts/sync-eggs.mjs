@@ -181,7 +181,7 @@ for (const source of SOURCES) {
             spec.steam_filter = spec.steam === 'login' ? 'login' : spec.steam === 'anonymous' ? 'steam' : '';
             spec.data_runtimes = spec.runtimes.join('|');
             spec.data_text = [
-                spec.name, spec.source_path, spec.description, spec.filename,
+                spec.name, nameEn, spec.source_path, spec.description, spec.filename,
                 ...spec.runtime_labels, ...spec.runtimes,
                 ...spec.docker_images.map((i) => `${i.label} ${i.image}`),
                 ...spec.variables.map((v) => `${v.name} ${v.env_variable} ${v.description}`),
@@ -209,6 +209,10 @@ for (const source of SOURCES) {
                 content: spec.name,
                 breadcrumbs,
                 tags: [spec.category],
+                // Keep the original English name searchable even after the
+                // repo's display name is localized (e.g. "Operation Harsh
+                // Doorstop" vs "行动：严酷门挡").
+                ...(nameEn && nameEn !== spec.name ? { keywords: nameEn } : {}),
                 url: pageUrl,
             });
             if (spec.description) addDoc({ id: `${slug}/-desc`, type: 'text', tags: [spec.category], url: pageUrl, content: spec.description });
