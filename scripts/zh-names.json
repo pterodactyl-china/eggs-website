@@ -195,5 +195,7 @@
   "node.js generic": "Node.js 语言环境",
   "nodemon": "Node.js（nodemon 自动重启）",
   "python generic": "Python 语言环境",
-  "rust generic": "Rust 语言环境"
+  "rust generic": "Rust 语言环境",
+  "The 1.12.2 Pack": "The 1.12.2 Pack（我的世界整合包）",
+  "The 1.7.10 Pack": "The 1.7.10 Pack（我的世界整合包）"
 }
