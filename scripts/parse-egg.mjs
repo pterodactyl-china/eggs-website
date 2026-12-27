@@ -1,0 +1,203 @@
+// Port of the Laravel EggSpecParser: turns a raw Pterodactyl egg JSON into
+// the structured specification used by the detail page.
+const FEATURE_DESCRIPTIONS = {
+    eula: '面板会在服务器启动前显示 EULA 许可协议确认步骤。',
+    steam_disk_space: '当 SteamCMD 磁盘空间不足时，面板会提醒用户。',
+    java_version: '面板会检查所选 Java 版本是否符合预设要求。',
+    pid_limit: '面板会为此服务器应用进程数限制。',
+    no_pid_limit: '面板会禁用此服务器的进程数限制。',
+    gsl_token: '面板会要求填写游戏服务器登录令牌（GSLT），以便服务器连接 Steam。',
+};
+const FEATURE_LABELS = {
+    eula: 'EULA 许可确认',
+    steam_disk_space: 'Steam 磁盘空间检查',
+    java_version: 'Java 版本检查',
+    pid_limit: '进程数限制',
+    no_pid_limit: '无进程数限制',
+    gsl_token: '游戏服务器登录令牌',
+};
+const KNOWN_RUNTIMES = {
+    steamcmd: 'SteamCMD', wine: 'Wine', proton: 'Proton', box64: 'Box64',
+    node: 'Node.js', nodejs: 'Node.js', dotnet: '.NET', python: 'Python',
+    java: 'Java', debian: 'Debian', ubuntu: 'Ubuntu', alpine: 'Alpine',
+};
+
+const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+const arr = (v) => (Array.isArray(v) ? v : []);
+const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+const jsonField = (v) => {
+    if (Array.isArray(v)) return v;
+    if (typeof v !== 'string' || !v.trim()) return {};
+    try { const d = JSON.parse(v); return obj(d); } catch { return {}; }
+};
+
+function formatRuntimeName(name) {
+    const key = name.toLowerCase();
+    return KNOWN_RUNTIMES[key] || name.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+}
+
+function imageLabel(ref) {
+    const colon = ref.indexOf(':');
+    const path = colon === -1 ? ref : ref.slice(0, colon);
+    const tag = colon === -1 ? '' : ref.slice(colon + 1);
+    const name = formatRuntimeName(path.split('/').pop() || path);
+    if (tag.startsWith('java_')) return 'Java ' + tag.slice(5).replace(/_/g, ' ');
+    if (/^(debian|ubuntu|alpine|bookworm|bullseye)$/i.test(tag)) return `${name}, ${tag[0].toUpperCase()}${tag.slice(1)}`;
+    if (tag.includes('_')) return `${name}, ${tag.replace(/_/g, ' ')}`;
+    return tag ? `${name}, ${tag}` : name;
+}
+
+function parseDockerImages(egg) {
+    let raw = egg.docker_images ?? egg.images ?? [];
+    if (typeof raw === 'string') raw = jsonField(raw);
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+    return Object.entries(raw).map(([label, image]) => {
+        const derived = /^\d+$/.test(label) || label.includes('/') || label.includes(':');
+        return { label: derived ? imageLabel(label) : label, image: str(image) };
+    });
+}
+
+function parsePorts(readme, configFiles, startup) {
+    const ports = [];
+    let inSection = false;
+    for (const rawLine of readme.split(/\r\n|\r|\n/)) {
+        const line = rawLine.trim();
+        if (/^#{2,3}\s*.*(port|端口)/i.test(line)) { inSection = true; continue; }
+        if (inSection && /^#{1,3}\s/.test(line)) inSection = false;
+        if (inSection) {
+            const m = line.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|/);
+            if (m) {
+                const name = m[1].trim();
+                const value = m[2].trim();
+                if (!name || /^port/i.test(name) || /^-+$/.test(name) || /^\s*-/.test(name)) continue;
+                if (/\d{2,5}/.test(value)) ports.push({ name, ports: value });
+            }
+        }
+    }
+    if (!ports.length) {
+        for (const cfg of Object.values(configFiles)) {
+            const find = obj(cfg?.find);
+            for (const [key, value] of Object.entries(find)) {
+                if (/port/i.test(key) && /\d{2,5}/.test(str(value))) ports.push({ name: key, ports: str(value) });
+            }
+        }
+    }
+    if (!ports.length) {
+        const matches = [...startup.matchAll(/(?:-p|port[= ]|PORT[= ])(\d{2,5}(?:\s*[-–]\s*\d{2,5})?)/gi)];
+        if (matches.length) ports.push({ name: 'Game', ports: [...new Set(matches.map((m) => m[1]))].join(', ') });
+    }
+    return ports;
+}
+
+function portsSummary(ports) {
+    const values = [...new Set(ports.map((p) => p.ports))];
+    if (!values.length) return '';
+    let summary = values.slice(0, 4).join(', ');
+    if (values.length > 4) summary += ` +${values.length - 4}`;
+    return summary;
+}
+
+function deriveRuntimes(dockerImages, installScript, startup) {
+    const text = [...dockerImages.map((i) => `${i.label} ${i.image}`), installScript, startup].join(' ').toLowerCase();
+    const map = {
+        SteamCMD: /steamcmd|srcds_appid/,
+        Linux: /debian|ubuntu|alpine|yolks:linux|\blinux\b/,
+        Java: /java[ _-]?\d|yolks:java|\bjava\b/,
+        Wine: /\bwine\b/,
+        Proton: /\bproton\b/,
+        Box64: /box64/,
+        '.NET': /microsoft\/dotnet|\bdotnet\b|\bmono\b|\.net\s*\d/,
+        'Node.js': /nodejs|node[ _-]?\d|node:|yolks:node/,
+        Python: /python/,
+        Rust: /rust|ghcr\.io\/pterodactyl\/yolks:rust/,
+        Erlang: /erlang|elixir/,
+        Database: /mariadb|postgres|mysql|mongodb|redis|mssql/,
+        'Game image': /ptero-eggs\/[a-z0-9_-]+:(?!yolks|installers|steamcmd)/,
+    };
+    const found = Object.entries(map).filter(([, re]) => re.test(text)).map(([label]) => label);
+    return found.length ? found : ['Other'];
+}
+
+export function parseEgg(egg, context = {}) {
+    const startup = str(egg.startup);
+    const config = obj(egg.config);
+    const scripts = obj(egg.scripts);
+    const installation = obj(scripts.installation);
+    const installScript = str(installation.script);
+    const readme = str(context.readme ?? egg.readme ?? '');
+    const dockerImages = parseDockerImages(egg);
+    const variables = arr(egg.variables).filter((v) => v && typeof v === 'object').map((v) => ({
+        name: str(v.name),
+        description: str(v.description),
+        env_variable: str(v.env_variable),
+        default_value: str(v.default_value),
+        user_viewable: v.user_viewable !== false,
+        user_editable: v.user_editable !== false,
+        rules: str(v.rules),
+        field_type: str(v.field_type || 'text'),
+    }));
+    const features = arr(egg.features).filter(Boolean).map((f) => str(f)).map((code) => ({
+        code, label: FEATURE_LABELS[code] || code, description: FEATURE_DESCRIPTIONS[code] || '',
+    }));
+    const configFiles = jsonField(config.files);
+    const startupConfig = jsonField(config.startup);
+    const ports = parsePorts(readme, configFiles, startup);
+    const runtimes = deriveRuntimes(dockerImages, installScript, startup);
+    const runtimeLabels = [...new Set(dockerImages.flatMap((i) => i.label.split(',').map((p) => p.trim())))].slice(0, 3);
+
+    const name = str(egg.name || context.name || 'Untitled egg');
+    const slug = str(context.slug);
+    const filename = str(context.filename || `egg-${slug}.json`);
+    const installAndReadme = `${installScript} ${readme}`;
+    const steamApp = readme.match(/store\.steampowered\.com\/app\/(\d+)/i)?.[1]
+        || variables.find((v) => v.env_variable.toUpperCase() === 'SRCDS_APPID' && /^\d{4,9}$/.test(v.default_value))?.default_value
+        || installScript.match(/SRCDS_APPID[^\d]*(\d{4,9})/i)?.[1]
+        || null;
+    const steam = /STEAM_USER|STEAM_PASS|STEAM_AUTH|steamcmd/i.test(installAndReadme)
+        ? (/STEAM_USER|STEAM_PASS/i.test(installScript) ? 'login' : 'anonymous')
+        : (runtimes.includes('SteamCMD') ? 'anonymous' : null);
+
+    const spec = {
+        slug,
+        name,
+        description: str(egg.description || context.description || ''),
+        author: str(egg.author || ''),
+        exported_at: str(egg.exported_at || ''),
+        filename,
+        source_path: str(context.source_path || ''),
+        source_url: str(context.source_url || ''),
+        download_url: str(context.download_url || ''),
+        issue_url: str(context.issue_url || ''),
+        docker_images: dockerImages,
+        runtime_labels: runtimeLabels.length ? runtimeLabels : runtimes,
+        runtimes,
+        steam,
+        steam_app: steamApp,
+        installer_image: str(installation.container || ''),
+        install_entrypoint: str(installation.entrypoint || 'bash'),
+        install_script: installScript,
+        install_script_lines: installScript ? installScript.split('\n').length : 0,
+        features,
+        startup,
+        stop: str(config.stop || ''),
+        done: str(startupConfig.done || ''),
+        config_files: configFiles,
+        logs: jsonField(config.logs),
+        file_denylist: arr(egg.file_denylist),
+        variables,
+        ports,
+        ports_summary: portsSummary(ports),
+        readme,
+        updated_at: str(context.updated_at || egg.exported_at || ''),
+        size: str(context.size || ''),
+    };
+
+    spec.search_text = [
+        name, spec.source_path, spec.description, filename,
+        ...spec.runtime_labels, ...runtimes, spec.ports_summary,
+        spec.installer_image, ...dockerImages.map((i) => i.image),
+        ...variables.map((v) => v.env_variable), startup,
+    ].join(' ').toLowerCase();
+
+    return spec;
+}

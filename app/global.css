@@ -1,0 +1,24 @@
+/* The exact compiled stylesheet from eggs.pterodactyl.io: Tailwind v4,
+   @pterodactyl/kit tokens and primitives, and the site's own rules. */
+@import './official.css';
+
+/* Toast surface (our only addition for static download/copy feedback). */
+#eggs-toast {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+#eggs-toast .toast {
+  padding: 0.6rem 1rem;
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: 0.5rem;
+  background: var(--color-surface-raised-flat);
+  color: var(--color-white);
+  font-size: 0.8125rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.45);
+}

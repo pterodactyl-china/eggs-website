@@ -1,0 +1,127 @@
+name: Deploy Eggs to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+  # Sent by websync.yml in game-eggs / application-eggs / generic-eggs.
+  repository_dispatch:
+    types: [eggs-sync]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show trigger
+        env:
+          EVENT: ${{ github.event_name }}
+          SOURCE: ${{ github.event.client_payload.repo }}
+          SHA: ${{ github.event.client_payload.sha }}
+        run: echo "event=$EVENT source=${SOURCE:-manual} sha=${SHA:-}"
+
+      # WEB_PAT is an organization secret so the three checkouts also work for
+      # private repositories; fall back to the built-in token when unset.
+      - name: Checkout game-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/game-eggs
+          path: .source/game-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout application-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/application-eggs
+          path: .source/application-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout generic-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/generic-eggs
+          path: .source/generic-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      # Mirror tag catalogs used by scripts/switch-docker-mirrors.mjs.
+      - name: Checkout yolks catalog
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/yolks
+          path: .source/yolks
+          fetch-depth: 1
+
+      - name: Checkout pterodactyl-yolks catalog
+        uses: actions/checkout@v4
+        with:
+          repository: vlssu/pterodactyl-yolks
+          path: .source/ptero-yolks
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Newly added presets are localized and switched to domestic mirrors on
+      # the fly, so no lookup table or manual edit in eggs-website is needed.
+      - name: Localize and mirror newly added eggs
+        env:
+          EGGS_ROOT: ${{ github.workspace }}/.source
+        run: |
+          node scripts/localize-eggs.mjs
+          node scripts/localize-readmes.mjs
+          node scripts/switch-docker-mirrors.mjs
+          node scripts/inject-github-mirror.mjs
+
+      - name: Sync eggs from all three repositories
+        run: npm run sync
+
+      - name: Build static export
+        run: npm run build
+        env:
+          PAGES_BUILD: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+
+      - name: Finish the export
+        run: node scripts/pages-postbuild.mjs
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
