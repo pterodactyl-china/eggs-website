@@ -29,6 +29,10 @@ const VAR_OVERRIDES = JSON.parse(await readFile(join(ROOT, 'scripts', 'zh-variab
 // (e.g. "Mordhau" -> "莫德豪葡萄酒"). Any name not listed here is translated
 // automatically, so newly added presets are localized without editing a table.
 const NAMES = JSON.parse(await readFile(join(ROOT, 'scripts', 'zh-names.json'), 'utf8'));
+// Official Simplified Chinese titles fetched from the Steam Store API by
+// scripts/fetch-steam-names.mjs; zh-names.json takes precedence for curated
+// names, Steam official names come before machine translation.
+const STEAM_NAMES = JSON.parse(await readFile(join(ROOT, 'scripts', 'zh-steam-names.json'), 'utf8').catch(() => '{}'));
 const EMAIL = process.env.TRANSLATE_EMAIL || 'vlssu@pterodactyl.top';
 const EDGE_URL = 'https://edge.microsoft.com/translate/translatetext?from=en&to=zh-Hans';
 const EDGE_UA =
@@ -145,7 +149,7 @@ const uniqueVars = new Set();
 for (const file of files) {
     const egg = JSON.parse(await readFile(file, 'utf8'));
     const nameEn = String(egg.name_en || egg.name || '').trim();
-    if (nameEn && !isChinese(nameEn) && !NAMES[nameEn] && !zhFor(nameEn)) uniqueNames.add(nameEn);
+    if (nameEn && !isChinese(nameEn) && !NAMES[nameEn] && !STEAM_NAMES[nameEn] && !zhFor(nameEn)) uniqueNames.add(nameEn);
     const descEn = egg.description_en || egg.description;
     if (descEn && !isChinese(descEn) && !zhFor(descEn)) unique.add(String(descEn).trim());
     for (const v of egg.variables || []) {
@@ -223,7 +227,7 @@ for (const file of files) {
     const descEn = egg.description_en || egg.description;
     let next = raw;
 
-    const nameZh = NAMES[nameEn] || zhFor(nameEn) || nameEn;
+    const nameZh = NAMES[nameEn] || STEAM_NAMES[nameEn] || zhFor(nameEn) || nameEn;
     if (!isChinese(nameZh)) missingName++;
     next = patchField(next, 'name', nameZh, true);
 

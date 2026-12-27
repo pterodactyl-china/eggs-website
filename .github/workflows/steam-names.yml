@@ -1,0 +1,70 @@
+# Periodically refresh official Simplified Chinese game titles from the Steam
+# Store API. Only scripts/zh-steam-names.json is touched; committing it to main
+# automatically redeploys the site via pages.yml, and the three egg repos pick
+# up the updated table on their next upstream sync.
+name: Refresh Steam Chinese names
+
+on:
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: steam-names
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout game-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/game-eggs
+          path: .source/game-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout application-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/application-eggs
+          path: .source/application-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout generic-eggs
+        uses: actions/checkout@v4
+        with:
+          repository: pterodactyl-china/generic-eggs
+          path: .source/generic-eggs
+          fetch-depth: 1
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Fetch official Chinese names
+        env:
+          EGGS_ROOT: ${{ github.workspace }}/.source
+          STEAM_DELAY: '350'
+        run: node scripts/fetch-steam-names.mjs
+
+      - name: Commit updated names
+        run: |
+          if git diff --quiet -- scripts/zh-steam-names.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/zh-steam-names.json
+          git commit -m "chore: refresh official Steam Chinese names"
+          git push origin HEAD:main
