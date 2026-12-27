@@ -97,25 +97,46 @@ function portsSummary(ports) {
     return summary;
 }
 
-function deriveRuntimes(dockerImages, installScript, startup) {
-    const text = [...dockerImages.map((i) => `${i.label} ${i.image}`), installScript, startup].join(' ').toLowerCase();
-    const map = {
-        SteamCMD: /steamcmd|srcds_appid/,
-        Linux: /debian|ubuntu|alpine|yolks:linux|\blinux\b/,
-        Java: /java[ _-]?\d|yolks:java|\bjava\b/,
-        Wine: /\bwine\b/,
-        Proton: /\bproton\b/,
-        Box64: /box64/,
-        '.NET': /microsoft\/dotnet|\bdotnet\b|\bmono\b|\.net\s*\d/,
-        'Node.js': /nodejs|node[ _-]?\d|node:|yolks:node/,
-        Python: /python/,
-        Rust: /rust|ghcr\.io\/pterodactyl\/yolks:rust/,
-        Erlang: /erlang|elixir/,
-        Database: /mariadb|postgres|mysql|mongodb|redis|mssql/,
-        'Game image': /ptero-eggs\/[a-z0-9_-]+:(?!yolks|installers|steamcmd)/,
-    };
-    const found = Object.entries(map).filter(([, re]) => re.test(text)).map(([label]) => label);
-    return found.length ? found : ['Other'];
+// Match the official library's runtime facet: one primary runtime per egg,
+// derived from the Docker image repo:tag (not from the install script, which
+// would tag almost every game as both SteamCMD and Linux). Works on both the
+// upstream ghcr.io references and pterodactyl-china's domestic mirrors.
+function imageParts(ref) {
+    const m = str(ref).match(/([a-z0-9_.-]+):([a-z0-9_.-]+)$/i);
+    return m ? { repo: m[1].toLowerCase(), tag: m[2].toLowerCase() } : null;
+}
+
+function deriveRuntimes(dockerImages) {
+    for (const image of dockerImages) {
+        const p = imageParts(image.image) || imageParts(image.label);
+        if (!p) continue;
+        const { repo, tag } = p;
+        if (repo === 'steamcmd') return ['SteamCMD'];
+        if (/^wine_/.test(tag)) return ['Wine'];
+        if (tag === 'box64') return ['Box64'];
+        if (/^rust_/.test(tag) || (repo === 'games' && tag === 'rust')) return ['Rust'];
+        if (/^java_/.test(tag)) return ['Java'];
+        if (/^nodejs_/.test(tag)) return ['Node.js'];
+        if (/^dotnet_/.test(tag) || /^mono_/.test(tag)) return ['.NET'];
+        if (/^python_/.test(tag)) return ['Python'];
+        if (/^(mariadb|mongodb|postgres|redis|mysql)_/.test(tag)) return ['Database'];
+        if (/^erlang_/.test(tag)) return ['Erlang'];
+        if (repo === 'games') return ['Game image'];
+        if (/^(debian|ubuntu|alpine)/.test(tag)) return ['Linux'];
+    }
+    return ['Other'];
+}
+
+// Official SteamCMD facet: "login" when the STEAM_USER variable is required,
+// "anonymous" for eggs that use SteamCMD/Steam app ids, otherwise no facet.
+function deriveSteam(egg, variables, installScript, runtimes) {
+    const requiredAccount = arr(egg.variables).some((v) =>
+        v && /^STEAM_USER$/i.test(str(v.env_variable)) && /^required\b/i.test(str(v.rules)));
+    if (requiredAccount) return 'login';
+    const envNames = variables.map((v) => v.env_variable.toUpperCase());
+    const text = `${installScript} ${envNames.join(' ')}`;
+    if (/steamcmd|steam_user|steam_pass|srcds_appid|steam_appid/i.test(text)) return 'anonymous';
+    return runtimes.includes('SteamCMD') ? 'anonymous' : null;
 }
 
 export function parseEgg(egg, context = {}) {
@@ -142,20 +163,17 @@ export function parseEgg(egg, context = {}) {
     const configFiles = jsonField(config.files);
     const startupConfig = jsonField(config.startup);
     const ports = parsePorts(readme, configFiles, startup);
-    const runtimes = deriveRuntimes(dockerImages, installScript, startup);
+    const runtimes = deriveRuntimes(dockerImages);
     const runtimeLabels = [...new Set(dockerImages.flatMap((i) => i.label.split(',').map((p) => p.trim())))].slice(0, 3);
 
     const name = str(egg.name || context.name || 'Untitled egg');
     const slug = str(context.slug);
     const filename = str(context.filename || `egg-${slug}.json`);
-    const installAndReadme = `${installScript} ${readme}`;
     const steamApp = readme.match(/store\.steampowered\.com\/app\/(\d+)/i)?.[1]
         || variables.find((v) => v.env_variable.toUpperCase() === 'SRCDS_APPID' && /^\d{4,9}$/.test(v.default_value))?.default_value
         || installScript.match(/SRCDS_APPID[^\d]*(\d{4,9})/i)?.[1]
         || null;
-    const steam = /STEAM_USER|STEAM_PASS|STEAM_AUTH|steamcmd/i.test(installAndReadme)
-        ? (/STEAM_USER|STEAM_PASS/i.test(installScript) ? 'login' : 'anonymous')
-        : (runtimes.includes('SteamCMD') ? 'anonymous' : null);
+    const steam = deriveSteam(egg, variables, installScript, runtimes);
 
     const spec = {
         slug,
