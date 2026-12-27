@@ -138,6 +138,14 @@ export function ClientActions() {
                 await download(url.startsWith('/') ? siteHref(url) : url, dl.dataset.filename ?? 'egg.json', dl.dataset.githubRaw);
                 return;
             }
+            const cpRaw = target.closest<HTMLElement>('[data-copy-raw]');
+            if (cpRaw) {
+                e.preventDefault();
+                const base = await resolveMirrorBase();
+                const raw = cpRaw.dataset.copyRaw ?? '';
+                await copy(cpRaw, applyGithubMirror(raw, base));
+                return;
+            }
             const cp = target.closest<HTMLElement>('[data-copy]');
             if (cp) {
                 e.preventDefault();

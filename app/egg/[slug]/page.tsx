@@ -50,7 +50,11 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
         );
     }
 
-    const absoluteHref = `${SITE_URL}${egg.download_url}`;
+    // Official "Copy URL" copies the raw GitHub egg URL (used for panel import),
+    // pointing at our localized fork rather than upstream pterodactyl/*.
+    const rawEggUrl = egg.source_url
+        .replace(/^https:\/\/github\.com\//, 'https://raw.githubusercontent.com/')
+        .replace('/blob/', '/');
     const parts = egg.source_path.split('/');
     const leaf = parts.length > 1 ? parts[parts.length - 2] : parts[0];
     const seed = `${egg.category}-${egg.slug}`;
@@ -128,7 +132,7 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
                                     <Download className="size-4" strokeWidth={1.75} aria-hidden="true" />
                                     {t('download_egg')}
                                 </button>
-                                <button type="button" data-copy={absoluteHref} className="btn btn-ghost">
+                                <button type="button" data-copy-raw={rawEggUrl} className="btn btn-ghost">
                                     <span data-copy-label>{t('copy_url')}</span>
                                 </button>
                                 <a href={egg.source_url} target="_blank" rel="noopener" aria-label={t('aria_view_source')}
