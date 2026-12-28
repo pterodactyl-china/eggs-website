@@ -245,9 +245,9 @@ export function Library({ items, meta, category, limit = 0 }: {
                                     <a href={siteHref(`/egg/${item.slug}/`)}
                                         className="grid gap-x-8 gap-y-1.5 px-gutter py-3.5 pr-16 transition-colors hover:bg-surface sm:px-gutter-lg sm:pr-20 lg:grid-cols-[minmax(0,1fr)_13rem_9rem_6rem] lg:items-center">
                                         <span className="min-w-0">
-                                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                                                <span className="min-w-0 break-words font-display text-entry text-white">{item.name}</span>
-                                                <span className="hidden min-w-0 max-w-full truncate font-mono text-mono-sm text-fg-faint sm:inline">{item.display_path || item.source_path}</span>
+                                            <span className="flex min-w-0 items-baseline gap-3">
+                                                <span className="min-w-0 truncate font-display text-entry text-white">{item.name}</span>
+                                                <span className="hidden min-w-0 max-w-[45%] truncate font-mono text-mono-sm text-fg-faint sm:inline">{item.display_path || item.source_path}</span>
                                             </span>
                                             <span className="mt-1 line-clamp-1 text-note text-fg-subtle">{item.description}</span>
                                         </span>
