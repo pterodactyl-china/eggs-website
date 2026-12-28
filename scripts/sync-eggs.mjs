@@ -2,6 +2,7 @@
 // static data files consumed by the Next.js export, plus a copy of every raw egg
 // JSON under public/eggs/<slug>/ so the Download buttons work on GitHub Pages.
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -131,10 +132,13 @@ function makeChangesReader(src, source) {
             short_sha: sha.slice(0, 7),
         };
     });
+    const cache = new Map();
     return (rel) => {
+        if (cache.has(rel)) return cache.get(rel);
         const range = boundary ? [boundary] : [];
         let entries = parse(git(['log', '-n', '10', `--format=${fmt}`, ...range, '--', rel], gitRoot), source.upstream);
         if (!entries.length) entries = parse(git(['log', '-n', '3', `--format=${fmt}`, '--', rel], gitRoot), source.fork || source.repo.replace('https://github.com/', ''));
+        cache.set(rel, entries);
         return entries;
     };
 }
@@ -146,6 +150,7 @@ await mkdir(PUBLIC_EGGS, { recursive: true });
 
 const usedSlugs = new Set();
 const specs = [];
+const apiEntries = [];
 const searchDocs = [];
 const untranslated = [];
 let skipped = 0;
@@ -257,6 +262,31 @@ for (const source of SOURCES) {
             await copyFile(file, join(outDir, filename));
             specs.push(spec);
 
+            // Panel built-in catalog API: exact same JSON contract as
+            // https://eggs.pterodactyl.io/api/eggs.json, pointing at our
+            // localized pterodactyl-china repositories instead.
+            const changes = readChanges(rel);
+            const rawImages = typeof egg.docker_images === 'string'
+                ? (() => { try { return JSON.parse(egg.docker_images || '{}'); } catch { return {}; } })()
+                : (egg.docker_images || {});
+            const dockerImages = Object.fromEntries(
+                Object.values(rawImages || {})
+                    .filter((image) => typeof image === 'string' && image)
+                    .map((image) => [image, image]),
+            );
+            apiEntries.push({
+                id: slug,
+                name: spec.name,
+                description: spec.description,
+                category: source.category,
+                repo: source.repo,
+                filePath: rel,
+                downloadUrl: `${source.repo.replace(/^https:\/\/github\.com\//, 'https://raw.githubusercontent.com/')}/main/${rel}`,
+                lastUpdated: changes[0]?.time || spec.updated_at,
+                hash: createHash('sha256').update(raw).digest('hex'),
+                dockerImages,
+            });
+
             // Search index documents shaped like the official /api/search.json
             // docs, using the localized names/descriptions from the egg repos.
             const pageUrl = `/egg/${slug}/`;
@@ -367,11 +397,15 @@ const meta = {
     })),
 };
 
+apiEntries.sort((a, b) => a.id.localeCompare(b.id));
+
 await mkdir(join(ROOT, 'public', 'data'), { recursive: true });
+await mkdir(join(ROOT, 'public', 'api'), { recursive: true });
 await writeFile(join(DATA_DIR, 'eggs.json'), JSON.stringify(specs));
 await writeFile(join(DATA_DIR, 'index.json'), JSON.stringify(summaries));
 await writeFile(join(DATA_DIR, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
 await writeFile(join(ROOT, 'public', 'data', 'search.json'), JSON.stringify(searchDocs));
+await writeFile(join(ROOT, 'public', 'api', 'eggs.json'), JSON.stringify(apiEntries));
 
 console.log(`同步完成：${specs.length} 个预设，${skipped} 个跳过，${searchDocs.length} 条搜索索引，源目录 ${SOURCE_BASE}`);
 console.log('分类统计：' + meta.category_counts.map((c) => `${c.value}=${c.count}`).join('，'));
@@ -381,4 +415,4 @@ if (untranslated.length) {
 } else {
     console.log('未汉化检测：0 处');
 }
-console.log('已写入 data/eggs.json、data/index.json、data/meta.json、public/data/search.json 与 public/eggs/');
+console.log('已写入 data/eggs.json、data/index.json、data/meta.json、public/data/search.json、public/api/eggs.json 与 public/eggs/');
