@@ -302,26 +302,74 @@ async function collectIssues(prDir, files, baseDir) {
     return issues;
 }
 
+const INDEX_LINK_RE = /^(\s*)([-*+]|#{3,6})\s+\[([^\]]+)\]\((\.\/)?([^)\s]+)\)/;
+const dirOf = (p) => {
+    const parts = String(p || '').replace(/\/+$/, '').split('/');
+    parts.pop();
+    return parts.join('/');
+};
+
 function insertRootIndex(text, name, dir) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     // Split keeping line endings: even indices are content, odd are EOLs.
     const parts = text.split(/(\r?\n)/);
     const content = [];
     for (let i = 0; i < parts.length; i += 2) content.push(i);
-    const headings = [];
-    for (const i of content) {
-        const m = parts[i].match(/^(#{3,6}) \[([^\]]+)\]/);
-        if (m) headings.push({ i, level: m[1], title: m[2] });
-    }
-    if (!headings.length) return `${text.replace(/(\r?\n)*$/, '')}${eol}${eol}### [${name}](./${dir})${eol}`;
-    const linkPrefix = parts[headings[0].i].includes('](./') ? './' : '';
-    const entry = `${headings[0].level} [${name}](${linkPrefix}${dir})`;
     const normName = (s) => String(s).replace(/^《|》$/g, '').replace(/[^A-Za-z0-9\u3400-\u9fff]+/g, '').toLowerCase();
     const target = normName(name);
+    const parentDir = dirOf(dir);
+
+    const links = [];
+    const headings = [];
+    for (const i of content) {
+        const m = parts[i].match(INDEX_LINK_RE);
+        if (!m) continue;
+        const [, indent, marker, title, dot, rawTarget] = m;
+        if (/^https?:\/\//i.test(rawTarget)) continue;
+        const entry = { i, indent, marker, title, dot: dot || '', target: rawTarget.replace(/\/+$/, '') };
+        links.push(entry);
+        if (marker.startsWith('#')) headings.push(entry);
+    }
+
+    // Supplemental preset under an existing parent/group (e.g. minecraft/java/paper
+    // beside minecraft/java/fabric, or gta/<new> beside gta/samp): insert into
+    // that group's bullet list at the same indentation level.
+    const siblings = links.filter((l) => !l.marker.startsWith('#') && dirOf(l.target) === parentDir);
+    if (siblings.length) {
+        const ref = siblings[0];
+        const entry = `${ref.indent}${ref.marker} [${name}](${ref.dot}${dir})`;
+        const later = siblings.find((l) => target && normName(l.title).localeCompare(target, 'en') > 0);
+        let at;
+        if (later) {
+            at = later.i;
+        } else {
+            // Append after the last sibling's whole block, including any
+            // deeper-indented children (e.g. Java Edition -> Fabric/Forge).
+            const base = ref.indent.length;
+            at = siblings[siblings.length - 1].i + 2;
+            for (; at < parts.length; at += 2) {
+                const line = parts[at] || '';
+                const deeper = /^\s*\S/.test(line) && line.match(/^ */)[0].length > base;
+                if (deeper) continue;
+                if (!line.trim()) {
+                    const next = parts[at + 2] || '';
+                    const nextDeeper = /^\s*\S/.test(next) && next.match(/^ */)[0].length > base;
+                    if (nextDeeper) continue;
+                }
+                break;
+            }
+        }
+        parts.splice(at, 0, entry, eol);
+        return parts.join('');
+    }
+
+    if (!headings.length) return `${text.replace(/(\r?\n)*$/, '')}${eol}${eol}### [${name}](./${dir})${eol}`;
+    const linkPrefix = parts[headings[0].i].includes('](./') ? './' : '';
+    const entry = `${headings[0].marker} [${name}](${linkPrefix}${dir})`;
     const block = [entry, eol, '', eol];
 
-    // Insert before the first alphabetically later heading block, keeping a
-    // blank line before and after; never split a heading from its paragraph.
+    // Standalone preset: insert before the first alphabetically later heading
+    // block, keeping a blank line before and after; never split a paragraph.
     for (const h of headings) {
         if (target && normName(h.title).localeCompare(target, 'en') > 0) {
             const before = [];
@@ -345,13 +393,20 @@ function insertRootIndex(text, name, dir) {
 }
 
 function insertParentIndex(text, name, childDir) {
+    // Only touch parent READMEs that actually index child directories; prose
+    // READMEs with external links (e.g. gta/README.md) must stay untouched.
+    const hasChildIndex = [...text.matchAll(/\[[^\]]+\]\(([^)\s]+)\)/g)]
+        .some((m) => /^(?:\.\/)?[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*\/?$/.test(m[1])
+            && !/\.(?:md|png|jpe?g|gif|json)$/i.test(m[1]));
+    if (!hasChildIndex) return null;
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const bullet = /^\s*[*+-]\s+\[/.test(text) ? '* ' : '';
     const entry = `${bullet}[${name}](${childDir})`;
     const lines = text.split(eol);
     const lastNonEmpty = lines.reduce((acc, line, i) => (line.trim() ? i : acc), -1);
     if (lastNonEmpty < 0) return `${entry}${eol}`;
-    lines.splice(lastNonEmpty + 1, 0, entry);
+    const prefix = lines[lastNonEmpty].trim() ? [''] : [];
+    lines.splice(lastNonEmpty + 1, 0, ...prefix, entry);
     return lines.join(eol);
 }
 
