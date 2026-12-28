@@ -24,7 +24,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Show trigger
         env:
@@ -36,7 +36,7 @@ jobs:
       # WEB_PAT is an organization secret so the three checkouts also work for
       # private repositories; fall back to the built-in token when unset.
       - name: Checkout game-eggs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: pterodactyl-china/game-eggs
           path: .source/game-eggs
@@ -44,7 +44,7 @@ jobs:
           token: ${{ secrets.WEB_PAT || github.token }}
 
       - name: Checkout application-eggs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: pterodactyl-china/application-eggs
           path: .source/application-eggs
@@ -52,7 +52,7 @@ jobs:
           token: ${{ secrets.WEB_PAT || github.token }}
 
       - name: Checkout generic-eggs
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: pterodactyl-china/generic-eggs
           path: .source/generic-eggs
@@ -61,21 +61,21 @@ jobs:
 
       # Mirror tag catalogs used by scripts/switch-docker-mirrors.mjs.
       - name: Checkout yolks catalog
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: pterodactyl-china/yolks
           path: .source/yolks
           fetch-depth: 1
 
       - name: Checkout pterodactyl-yolks catalog
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: vlssu/pterodactyl-yolks
           path: .source/ptero-yolks
           fetch-depth: 1
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -107,10 +107,10 @@ jobs:
         run: node scripts/pages-postbuild.mjs
 
       - name: Configure Pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: out
 
@@ -124,4 +124,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
