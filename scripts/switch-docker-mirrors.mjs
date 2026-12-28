@@ -92,18 +92,38 @@ if (!catalog.size) throw new Error('未找到 yolks / ptero-yolks 的镜像清�
 let updated = 0;
 let replaced = 0;
 const used = new Map();
+const IMAGE_REF = /ghcr\.io(\\\/|\/)pterodactyl(\\\/|\/)([a-z0-9_.-]+):([a-z0-9_.-]+)/g;
+const replaceRefs = (text) => text.replace(IMAGE_REF, (match, s1, s2, repo, tag) => {
+    const mirror = mirrorFor(repo, tag);
+    used.set(mirror, (used.get(mirror) || 0) + 1);
+    replaced++;
+    return mirror.replaceAll('/', s1);
+});
+
 for (const file of files) {
     const raw = await readFile(file, 'utf8');
-    const next = raw.replace(
-        /ghcr\.io(\\\/|\/)pterodactyl(\\\/|\/)([a-z0-9_.-]+):([a-z0-9_.-]+)/g,
-        (match, s1, s2, repo, tag) => {
-            const mirror = mirrorFor(repo, tag);
-            const slash = s1;
-            used.set(mirror, (used.get(mirror) || 0) + 1);
-            replaced++;
-            return mirror.replaceAll('/', slash);
-        },
-    );
+    // Preserve `docker_images` keys: they are display labels (e.g. "Java 25")
+    // or original upstream image refs, while only the values are mirror URLs.
+    const tokens = raw.split(/(\r?\n)/);
+    let inImages = false;
+    for (let i = 0; i < tokens.length; i += 2) {
+        const line = tokens[i];
+        if (/^ *"docker_images": *\{/.test(line)) {
+            inImages = true;
+            continue;
+        }
+        if (inImages) {
+            if (/^ *\},?/.test(line)) {
+                inImages = false;
+                continue;
+            }
+            const entry = line.match(/^(\s*"(?:[^"\\]|\\.)*": )(.*)$/);
+            if (entry) tokens[i] = entry[1] + replaceRefs(entry[2]);
+            continue;
+        }
+        tokens[i] = replaceRefs(line);
+    }
+    const next = tokens.join('');
     if (next !== raw) {
         await writeFile(file, next);
         updated++;

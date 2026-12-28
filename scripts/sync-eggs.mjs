@@ -274,14 +274,9 @@ for (const source of SOURCES) {
             // https://eggs.pterodactyl.io/api/eggs.json, pointing at our
             // localized pterodactyl-china repositories instead.
             const changes = readChanges(rel);
-            const rawImages = typeof egg.docker_images === 'string'
-                ? (() => { try { return JSON.parse(egg.docker_images || '{}'); } catch { return {}; } })()
-                : (egg.docker_images || {});
-            const dockerImages = Object.fromEntries(
-                Object.values(rawImages || {})
-                    .filter((image) => typeof image === 'string' && image)
-                    .map((image) => [image, image]),
-            );
+            // Friendly display labels (e.g. "Java 25") -> domestic mirror image,
+            // matching the official API's dockerImages shape.
+            const dockerImages = Object.fromEntries(spec.docker_images.map((i) => [i.label, i.image]));
             apiEntries.push({
                 id: slug,
                 name: spec.name,
