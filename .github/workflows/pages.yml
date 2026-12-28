@@ -59,21 +59,6 @@ jobs:
           fetch-depth: 1
           token: ${{ secrets.WEB_PAT || github.token }}
 
-      # Mirror tag catalogs used by scripts/switch-docker-mirrors.mjs.
-      - name: Checkout yolks catalog
-        uses: actions/checkout@v5
-        with:
-          repository: pterodactyl-china/yolks
-          path: .source/yolks
-          fetch-depth: 1
-
-      - name: Checkout pterodactyl-yolks catalog
-        uses: actions/checkout@v5
-        with:
-          repository: vlssu/pterodactyl-yolks
-          path: .source/ptero-yolks
-          fetch-depth: 1
-
       - name: Set up Node
         uses: actions/setup-node@v5
         with:
@@ -83,17 +68,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # Newly added presets are localized and switched to domestic mirrors on
-      # the fly, so no lookup table or manual edit in eggs-website is needed.
-      - name: Localize and mirror newly added eggs
-        env:
-          EGGS_ROOT: ${{ github.workspace }}/.source
-        run: |
-          node scripts/localize-eggs.mjs
-          node scripts/localize-readmes.mjs
-          node scripts/switch-docker-mirrors.mjs
-          node scripts/inject-github-mirror.mjs
-
+      # The three preset repositories are already localized, mirror-switched and
+      # GitHub-mirror-injected by their own upstream-sync.yml workflows.
       - name: Sync eggs from all three repositories
         run: npm run sync
 
