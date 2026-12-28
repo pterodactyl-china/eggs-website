@@ -69,7 +69,7 @@ jobs:
 
       - name: List changed files
         run: |
-          gh pr view "$PR_NUMBER" --json files --jq '[.files[].path]' > changed.json
+          gh pr view "$PR_NUMBER" --repo "$REPO" --json files --jq '[.files[].path]' > changed.json
           cat changed.json
 
       - name: Check and auto-fix preset standards
