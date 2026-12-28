@@ -422,7 +422,7 @@ function renderComment(report) {
         }
         lines.push('');
     }
-    lines.push('> 规范参考：面板导出格式（不新增字段，如 `name_en`）、中文字段、国内 Docker 镜像、安装脚本 GitHub 镜像头、同目录与主 README 索引。');
+    lines.push('> 规范参考：面板导出格式、中文字段、国内 Docker 镜像、安装脚本 GitHub 镜像头、同目录与主 README 索引；英文预设汉化时保留 `name_en` 作稳定 slug，原本就是中文的预设不新增 `name_en`。');
     return lines.join('\n') + '\n';
 }
 

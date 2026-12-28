@@ -31,7 +31,7 @@ npm run dev
 
 ### 预设汉化
 
-三个 egg 仓库的 `egg-*.json` 已直接汉化：顶层 `name`、`description` 以及全部 `variables[].name`、`variables[].description` 均为中文；不保留英文副本、也不新增 `name_en` 等额外字段（早期文件里已有的 `name_en` 保留作稳定 slug 依据，新预设不再写入）。中文/英文预设通过文本内容识别（含汉字且英文散文已转换即视为已汉化），标题、介绍与变量都不保留英文副本，减少文件体积与 diff。因此中文搜索直接索引仓库里的中文名称与描述，新增预设无需维护对照表。
+三个 egg 仓库的 `egg-*.json` 已直接汉化：顶层 `name`、`description` 以及全部 `variables[].name`、`variables[].description` 均为中文；标题、介绍与变量都不保留英文副本，减少文件体积与 diff。中文/英文预设通过文本内容识别（含汉字即视为已汉化，无需 `_en` 字段）：原本是英文的预设在汉化时把英文原名存进 `name_en` 以保证详情页 slug 稳定；直接以中文提交的预设不新增 `name_en`，旧预设已有的 `name_en` 保持不变。因此中文搜索直接索引仓库里的中文名称与描述，新增预设无需维护对照表。
 
 向任一 egg 仓库添加新预设后，运行一次汉化脚本补齐中文字段（已翻译的文本有缓存，不会重复请求）：
 
@@ -103,7 +103,7 @@ https://eggs.pterodactyl.top
 
 三个 egg 仓库均通过 `egg-pr-bot.yml` 调用本仓库的 `.github/workflows/egg-pr-bot.yml`（`pull_request_target`，只执行本仓库的可信脚本，PR 文件仅作为数据读取）。规则与自动修复逻辑集中在 `scripts/egg-pr-bot.mjs`。
 
-- **可自动修复并回推 PR 分支**：汉化 `name` / `description` / 变量文案与 README、替换国内 Docker 镜像、注入安装脚本 GitHub 镜像头、按字母顺序补入主 README 与分类 README 索引。机器人和汉化脚本都**不向预设 JSON 新增字段**（不写 `name_en`）；中文/英文预设按文本内容识别，稳定 ASCII slug 由 `name_en`（旧文件）、目录/文件名或稳定哈希提供。
+- **可自动修复并回推 PR 分支**：汉化 `name` / `description` / 变量文案与 README、替换国内 Docker 镜像、注入安装脚本 GitHub 镜像头、按字母顺序补入主 README 与分类 README 索引。中文/英文预设按文本内容识别；英文预设汉化时写入 `name_en` 保存英文原名以稳定 slug，直接提交中文的预设不新增 `name_en`，旧文件已有的字段保持不变。
 - **无法自动修复，阻断合并并逐条给出建议**：JSON 语法错误、缺少必填字段、变量命名或重复、第三方/未收录镜像、`docker_images` 键被误写成镜像 URL、启动命令直接执行 `.sh`、高危安装命令、缺失同目录 README。
 - 机器人会更新同一条 PR 评论，并把 `Egg PR compliance bot / compliance` 作为必选状态检查；在分支保护中勾选该检查即可阻止不规范 PR 合并。来自 Fork 且 `WEB_PAT` 无 Fork 写权限时，机器人只评论建议，不回推提交。
 

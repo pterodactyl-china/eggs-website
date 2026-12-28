@@ -1,11 +1,14 @@
 // Localize the three pterodactyl-china egg repositories in place.
 //
 // For every egg-*.json, replace the English strings in `name`, `description`
-// and variables[].name/description with Chinese in place, without adding any
-// extra fields to the preset files. Chinese/English detection is based on the
-// text itself (Chinese characters vs. English prose), not on a `_en` field;
-// stable ASCII slugs come from `name_en` when an older preset has one, or from
-// the directory/file name (falling back to a stable hash) otherwise.
+// and variables[].name/description with Chinese in place. Chinese/English
+// detection is based on the text itself (Chinese characters vs. English prose).
+//
+// `name_en` records the original English name ONLY when an English preset is
+// translated here (so the stable slug survives Chinese renames). Presets that
+// are already Chinese when submitted never get a `name_en` added; fields in
+// older presets are left untouched. Without `name_en`, stable ASCII slugs are
+// derived from the directory/file name (falling back to a stable hash).
 //
 // Usage:
 //   node scripts/localize-eggs.mjs
@@ -194,7 +197,7 @@ function patchField(raw, key, zhValue, keepEn = false) {
     const hasEn = new RegExp(`^[ ]*"${key}_en":`, 'm').test(raw);
     return raw.replace(re, (_, prefix, originalLiteral, comma, ending) => {
         const indent = prefix.match(/^ */)[0];
-        const eol = ending || '\n';
+        const eol = ending === '\r' ? '\r\n' : '\n';
         const zhLine = `${prefix}${jsonLiteral(zhValue)}${comma}`;
         if (keepEn) return hasEn ? zhLine : `${zhLine}${eol}${indent}"${key}_en": ${originalLiteral}${comma}`;
         return zhLine;
@@ -256,8 +259,10 @@ for (const file of files) {
         || (isChinese(egg.name) ? egg.name : (zhFor(nameEn) || nameEn));
     if (!isChinese(nameZh)) missingName++;
     if (!isChinese(egg.name) || NAMES[nameEn] || STEAM_NAMES[nameEn]) {
-        // Never add *_en fields: keep preset JSON in the original panel export shape.
-        next = patchField(next, 'name', nameZh, false);
+        // Preserve the original English name only for presets that arrived in
+        // English; a preset submitted already in Chinese gets no extra field.
+        const keepEn = !isChinese(egg.name) && !egg.name_en;
+        next = patchField(next, 'name', nameZh, keepEn);
     }
 
     const descZh = isChinese(egg.description) ? egg.description : (zhFor(descEn) || descEn);
