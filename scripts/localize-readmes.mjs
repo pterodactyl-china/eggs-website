@@ -148,6 +148,8 @@ function tokenSignature(text) {
 /** Remove English spacing around the Chinese term 预设. */
 function tidy(text) {
     return text
+        .replace(/蒸汽CMD/gi, 'SteamCMD')
+        .replace(/蒸汽/g, 'Steam')
         .replace(/\s+预设/g, '预设')
         .replace(/预设\s+/g, '预设')
         .replace(/([A-Za-z0-9)#])预设/g, '$1 预设');

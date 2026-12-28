@@ -58,6 +58,13 @@ function zhFor(text, isVar = false) {
     return OVERRIDES[key] || OVERRIDES[lower] || cache[key] || cache[lower] || '';
 }
 
+/** Never translate the Steam brand into 蒸汽 (the machine translators often do). */
+function normalizeZh(text) {
+    return String(text || '')
+        .replace(/蒸汽CMD/gi, 'SteamCMD')
+        .replace(/蒸汽/g, 'Steam');
+}
+
 async function edgeBatch(texts) {
     for (let attempt = 0; attempt < 3; attempt++) {
         try {
@@ -75,7 +82,7 @@ async function edgeBatch(texts) {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             if (!Array.isArray(data) || data.length !== texts.length) throw new Error('response length mismatch');
-            return data.map((item) => String(item?.translations?.[0]?.text || '').trim());
+            return data.map((item) => normalizeZh(String(item?.translations?.[0]?.text || '').trim()));
         } catch (err) {
             if (attempt === 2) console.warn('Edge 翻译失败，尝试 MyMemory：', err.message);
             await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
@@ -91,10 +98,10 @@ async function myMemory(text) {
         const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
         const data = await res.json();
         if (data.responseStatus === 200 && data.responseData?.translatedText) {
-            return data.responseData.translatedText
+            return normalizeZh(data.responseData.translatedText
                 .replace(/^《(.*)》$/, '$1')
                 .replace(/^"(.*)"$/, '$1')
-                .trim();
+                .trim());
         }
     } catch (err) {
         console.warn('翻译失败：', key.slice(0, 60), err.message);
