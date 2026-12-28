@@ -1,5 +1,5 @@
 # Reusable compliance bot for egg preset pull requests.
-# Called by pterodactyl-china/{game,application,generic}-eggs on pull_request_target.
+# Called by pterodactyl-china/{game,application,generic}-eggs on pull_request.
 # Only trusted scripts from eggs-website@main are executed; PR files are data only.
 name: Egg PR compliance bot
 
