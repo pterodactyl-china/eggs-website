@@ -19,7 +19,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EGGS_ROOT = process.env.EGGS_ROOT || resolve(ROOT, '..');
 const EGGS_DIR = process.env.EGGS_DIR ? resolve(process.env.EGGS_DIR) : null;
 const REPOS = ['game-eggs', 'application-eggs', 'generic-eggs'];
-const CACHE_FILE = join(ROOT, 'scripts', 'readme-translations.json');
+const CACHE_FILE = join(ROOT, '.source', 'readme-translations.json');
 const DRY = process.argv.includes('--dry-run');
 const FORCE = process.argv.includes('--force');
 const EDGE_URL = 'https://edge.microsoft.com/translate/translatetext?from=en&to=zh-Hans';

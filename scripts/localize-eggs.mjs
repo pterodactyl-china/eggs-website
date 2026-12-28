@@ -22,7 +22,7 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EGGS_ROOT = process.env.EGGS_ROOT || resolve(ROOT, '..');
 const EGGS_DIR = process.env.EGGS_DIR ? resolve(process.env.EGGS_DIR) : null;
 const REPOS = ['game-eggs', 'application-eggs', 'generic-eggs'];
-const CACHE_FILE = join(ROOT, 'scripts', 'translations.json');
+const CACHE_FILE = join(ROOT, '.source', 'translations.json');
 const OVERRIDES = JSON.parse(await readFile(join(ROOT, 'scripts', 'zh-overrides.json'), 'utf8'));
 const VAR_OVERRIDES = JSON.parse(await readFile(join(ROOT, 'scripts', 'zh-variable-overrides.json'), 'utf8'));
 // Hand-checked name overrides for proper nouns that machine translation mangles
