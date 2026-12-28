@@ -13,7 +13,7 @@
 //   EGGS_ROOT=C:\GitHub\pterodactyl-china node scripts/inject-github-mirror.mjs
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -77,6 +77,15 @@ const files = [];
 const dirs = EGGS_DIR ? [EGGS_DIR] : REPOS.map((repo) => join(EGGS_ROOT, repo));
 for (const dir of dirs) {
     if (existsSync(dir)) files.push(...await walk(dir));
+}
+const onlyFiles = (process.env.ONLY_FILES || '').split('\n').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean);
+if (onlyFiles.length) {
+    const selected = files.filter((f) => {
+        const abs = f.split(sep).join('/');
+        return onlyFiles.some((rel) => abs === rel || abs.endsWith('/' + rel));
+    });
+    files.length = 0;
+    files.push(...selected);
 }
 if (!files.length) throw new Error(`在 ${EGGS_DIR || EGGS_ROOT} 下未找到 egg 仓库。`);
 

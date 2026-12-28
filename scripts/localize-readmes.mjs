@@ -12,14 +12,14 @@
 //   EGGS_DIR=C:\GitHub\pterodactyl-china\game-eggs node scripts/localize-readmes.mjs
 import { readdir, readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EGGS_ROOT = process.env.EGGS_ROOT || resolve(ROOT, '..');
 const EGGS_DIR = process.env.EGGS_DIR ? resolve(process.env.EGGS_DIR) : null;
 const REPOS = ['game-eggs', 'application-eggs', 'generic-eggs'];
-const CACHE_FILE = join(ROOT, '.source', 'readme-translations.json');
+const CACHE_FILE = join(ROOT, 'scripts', 'readme-translations.json');
 const DRY = process.argv.includes('--dry-run');
 const FORCE = process.argv.includes('--force');
 const EDGE_URL = 'https://edge.microsoft.com/translate/translatetext?from=en&to=zh-Hans';
@@ -51,6 +51,15 @@ const files = [];
 const dirs = EGGS_DIR ? [EGGS_DIR] : REPOS.map((repo) => join(EGGS_ROOT, repo));
 for (const dir of dirs) {
     if (existsSync(dir)) files.push(...await walk(dir));
+}
+const onlyFiles = (process.env.ONLY_FILES || '').split('\n').map((s) => s.trim().replace(/\\/g, '/')).filter(Boolean);
+if (onlyFiles.length) {
+    const selected = files.filter((f) => {
+        const abs = f.split(sep).join('/');
+        return onlyFiles.some((rel) => abs === rel || abs.endsWith('/' + rel));
+    });
+    files.length = 0;
+    files.push(...selected);
 }
 if (!files.length) throw new Error(`在 ${EGGS_DIR || EGGS_ROOT} 下未找到 README.md。`);
 
