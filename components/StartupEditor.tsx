@@ -243,8 +243,8 @@ export function StartupEditor({ startup, variables, port, intro, light }: {
                                             aria-checked={value === bool[1]}
                                             onClick={() => set(v.env_variable, value === bool[1] ? bool[0] : bool[1])}
                                             className="flex min-h-10 items-center gap-3 font-mono text-mono-md text-fg-strong">
-                                            <span className="var-switch relative h-5 w-9 rounded-full transition-colors">
-                                                <span className={`var-switch-knob absolute top-0.5 size-3.5 rounded-full transition-all ${value === bool[1] ? 'left-4.5' : 'left-0.5'}`} />
+                                            <span className={`relative h-5 w-9 rounded-full border transition-colors ${value === bool[1] ? 'border-accent bg-accent' : 'border-hairline-strong bg-surface-raised'}`}>
+                                                <span className={`absolute top-0.5 size-3.5 rounded-full bg-white transition-all ${value === bool[1] ? 'left-4.5' : 'left-0.5'}`} />
                                             </span>
                                             {value}
                                         </button>

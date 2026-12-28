@@ -325,15 +325,25 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
                         <div className="pad-cell">
                             <h2 className="font-display text-title">{t('changes')}</h2>
                             <ol className="mt-5 divide-y divide-hairline border-y border-hairline">
-                                <li className="py-3">
-                                    <a href={egg.source_url} target="_blank" rel="noopener"
-                                        className="text-ui text-fg-strong transition-colors hover:text-white">{egg.filename}</a>
-                                    <p className="mt-1 font-mono text-mono-sm text-fg-faint">
-                                        <time dateTime={egg.updated_at}>{formatDate(egg.updated_at)}</time> · {egg.source_path}
-                                    </p>
-                                </li>
+                                {egg.changes.length ? egg.changes.map((change) => (
+                                    <li key={change.sha} className="py-3">
+                                        <a href={change.url} target="_blank" rel="noopener"
+                                            className="text-ui text-fg-strong transition-colors hover:text-white">{change.title}</a>
+                                        <p className="mt-1 font-mono text-mono-sm text-fg-faint">
+                                            <time dateTime={change.time}>{change.date}</time> · {change.author} · {change.short_sha}
+                                        </p>
+                                    </li>
+                                )) : (
+                                    <li className="py-3">
+                                        <a href={egg.source_url} target="_blank" rel="noopener"
+                                            className="text-ui text-fg-strong transition-colors hover:text-white">{egg.filename}</a>
+                                        <p className="mt-1 font-mono text-mono-sm text-fg-faint">
+                                            <time dateTime={egg.updated_at}>{formatDate(egg.updated_at)}</time> · {egg.source_path}
+                                        </p>
+                                    </li>
+                                )}
                             </ol>
-                            <a href={egg.source_url.replace('/blob/', '/commits/')} target="_blank" rel="noopener"
+                            <a href={egg.changes_url || egg.source_url.replace('/blob/', '/commits/')} target="_blank" rel="noopener"
                                 className="mt-4 inline-flex min-h-9 items-center text-ui-sm text-fg-subtle underline decoration-fg-dim underline-offset-4 hover:text-white hover:decoration-accent">
                                 {t('all_changes_github')}
                             </a>

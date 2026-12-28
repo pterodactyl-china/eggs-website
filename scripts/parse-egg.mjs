@@ -277,6 +277,8 @@ export function parseEgg(egg, context = {}) {
         ports,
         ports_summary: portsSummary(ports),
         readme,
+        changes: Array.isArray(context.changes) ? context.changes : [],
+        changes_url: str(context.changes_url || ''),
         updated_at: str(context.updated_at || egg.exported_at || ''),
         size: str(context.size || ''),
     };

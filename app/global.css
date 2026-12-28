@@ -64,20 +64,3 @@ html.dark .shiki span {
   color: var(--shiki-dark) !important;
 }
 
-/* Neutral boolean-variable switch; official.css only ships accent-coloured
-   background utilities, so token-driven rules keep it visible in both themes. */
-.var-switch {
-  border: 1px solid var(--color-hairline-strong);
-  background-color: var(--color-surface-raised);
-}
-.var-switch[aria-checked='true'] {
-  border-color: var(--color-fg-faint);
-  background-color: var(--color-fg-faint);
-}
-.var-switch-knob {
-  background-color: var(--color-white);
-}
-.var-switch[aria-checked='true'] .var-switch-knob {
-  background-color: var(--color-surface-raised-flat);
-}
-

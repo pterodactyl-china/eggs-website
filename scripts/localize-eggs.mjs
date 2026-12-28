@@ -187,11 +187,11 @@ function jsonLiteral(value) {
 }
 
 function patchField(raw, key, zhValue, keepEn = false) {
-    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    const re = new RegExp(`^([ ]*"${key}": )("(?:[^"\\\\]|\\\\.)*")(,?)\\r?$`, 'm');
+    const re = new RegExp(`^([ ]*"${key}": )("(?:[^"\\\\]|\\\\.)*")(,?)(\\r?)$`, 'm');
     const hasEn = new RegExp(`^[ ]*"${key}_en":`, 'm').test(raw);
-    return raw.replace(re, (_, prefix, originalLiteral, comma) => {
+    return raw.replace(re, (_, prefix, originalLiteral, comma, ending) => {
         const indent = prefix.match(/^ */)[0];
+        const eol = ending || '\n';
         const zhLine = `${prefix}${jsonLiteral(zhValue)}${comma}`;
         if (keepEn) return hasEn ? zhLine : `${zhLine}${eol}${indent}"${key}_en": ${originalLiteral}${comma}`;
         return zhLine;
@@ -199,14 +199,19 @@ function patchField(raw, key, zhValue, keepEn = false) {
 }
 
 function patchVariables(raw, egg) {
-    const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-    const lines = raw.split(/\r?\n/);
-    const start = lines.findIndex((l) => /^ *"variables": \[/.test(l));
+    // Split keeping line endings, so mixed CRLF/LF files never get rewritten
+    // just for normalising EOLs. Even indices are lines, odd ones are EOLs.
+    const tokens = raw.split(/(\r?\n)/);
+    let start = -1;
+    for (let i = 0; i < tokens.length; i += 2) {
+        if (/^ *"variables": \[/.test(tokens[i])) { start = i; break; }
+    }
     if (start < 0) return raw;
-    const baseIndent = lines[start].match(/^ */)[0];
+    let changed = false;
+    const baseIndent = tokens[start].match(/^ */)[0];
     let idx = -1;
-    for (let i = start + 1; i < lines.length; i++) {
-        const line = lines[i];
+    for (let i = start + 2; i < tokens.length; i += 2) {
+        const line = tokens[i];
         if (line === `${baseIndent}],` || line === `${baseIndent}]`) break;
         if (/^\s*\{$/.test(line)) {
             idx++;
@@ -215,21 +220,20 @@ function patchVariables(raw, egg) {
         if (idx < 0 || !egg.variables || idx >= egg.variables.length) continue;
         const m = line.match(/^(\s*)"(name|description)": ("(?:[^"\\]|\\.)*")(,?)$/);
         if (!m) continue;
-        const [, indent, key, origLiteral, comma] = m;
+        const [, indent, key, , comma] = m;
         const enKey = `${key}_en`;
         const v = egg.variables[idx];
-        let hasEn = false;
-        for (let j = i + 1; j < lines.length; j++) {
-            if (/^\s*\},?$/.test(lines[j])) break;
-            if (lines[j].includes(`"${enKey}":`)) {
-                hasEn = true;
-                break;
+        // Never overwrite hand-checked Chinese text already in the preset repo.
+        const zh = isChinese(v[key]) ? v[key] : zhFor(v[enKey] || v[key], true);
+        if (zh) {
+            const nextLine = `${indent}"${key}": ${jsonLiteral(zh)}${comma}`;
+            if (nextLine !== line) {
+                tokens[i] = nextLine;
+                changed = true;
             }
         }
-        const zh = zhFor(v[enKey] || v[key], true);
-        if (zh) lines[i] = `${indent}"${key}": ${jsonLiteral(zh)}${comma}`;
     }
-    return lines.join(eol);
+    return changed ? tokens.join('') : raw;
 }
 
 let updated = 0;
@@ -243,13 +247,19 @@ for (const file of files) {
     const descEn = egg.description_en || egg.description;
     let next = raw;
 
-    const nameZh = NAMES[nameEn] || STEAM_NAMES[nameEn] || zhFor(nameEn) || nameEn;
+    // Curated overrides win; otherwise keep existing Chinese text untouched so
+    // a stale translation cache can never regress hand-checked translations.
+    const nameZh = NAMES[nameEn] || STEAM_NAMES[nameEn]
+        || (isChinese(egg.name) ? egg.name : (zhFor(nameEn) || nameEn));
     if (!isChinese(nameZh)) missingName++;
-    next = patchField(next, 'name', nameZh, true);
+    if (!isChinese(egg.name) || NAMES[nameEn] || STEAM_NAMES[nameEn]) {
+        next = patchField(next, 'name', nameZh, true);
+    }
 
-    const descZh = zhFor(descEn);
-    if (descZh || isChinese(descEn)) next = patchField(next, 'description', descZh || descEn);
-    else missingDesc++;
+    const descZh = isChinese(egg.description) ? egg.description : (zhFor(descEn) || descEn);
+    if (descZh || isChinese(descEn)) {
+        if (!isChinese(egg.description)) next = patchField(next, 'description', descZh);
+    } else missingDesc++;
 
     next = patchVariables(next, egg);
     for (const v of egg.variables || []) {

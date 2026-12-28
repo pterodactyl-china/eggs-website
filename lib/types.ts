@@ -80,6 +80,8 @@ export interface EggSpec {
     ports_summary: string;
     ports_summary_short: string;
     readme: string;
+    changes: { sha: string; url: string; title: string; time: string; date: string; author: string; short_sha: string }[];
+    changes_url: string;
     updated_at: string;
     size: string;
 }
@@ -92,5 +94,7 @@ export interface EggsMeta {
     categories: { value: string; label: string }[];
     category_counts: { value: string; count: number }[];
     runtime_counts: { value: string; count: number }[];
-    recent: { url: string; name: string; path: string; date: string; updated_at: string }[];
+    untranslated_count: number;
+    untranslated: { repo: string; path: string; field: string; text: string }[];
+    recent: { url: string; name: string; path: string; commit_title: string; commit_url: string; date: string; updated_at: string }[];
 }

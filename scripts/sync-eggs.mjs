@@ -2,6 +2,7 @@
 // static data files consumed by the Next.js export, plus a copy of every raw egg
 // JSON under public/eggs/<slug>/ so the Download buttons work on GitHub Pages.
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,9 +17,9 @@ const PUBLIC_EGGS = join(ROOT, 'public', 'eggs');
 // /egg/<category>-<name>, e.g. /egg/games-7-days-to-die,
 // /egg/applications-aoede and /egg/generic-bun.
 const SOURCES = [
-    { category: 'games', label: 'Games', repo: 'https://github.com/pterodactyl-china/game-eggs', dir: 'game-eggs' },
-    { category: 'applications', label: 'Applications', repo: 'https://github.com/pterodactyl-china/application-eggs', dir: 'application-eggs' },
-    { category: 'generic', label: 'Languages', repo: 'https://github.com/pterodactyl-china/generic-eggs', dir: 'generic-eggs' },
+    { category: 'games', label: 'Games', repo: 'https://github.com/pterodactyl-china/game-eggs', upstream: 'pterodactyl/game-eggs', dir: 'game-eggs' },
+    { category: 'applications', label: 'Applications', repo: 'https://github.com/pterodactyl-china/application-eggs', upstream: 'pterodactyl/application-eggs', dir: 'application-eggs' },
+    { category: 'generic', label: 'Languages', repo: 'https://github.com/pterodactyl-china/generic-eggs', upstream: 'pterodactyl/generic-eggs', dir: 'generic-eggs' },
 ];
 const LABELS = Object.fromEntries(SOURCES.map((s) => [s.category, s.label]));
 const ZH_LABELS = { games: '游戏', applications: '应用', generic: '语言' };
@@ -98,6 +99,46 @@ async function findReadme(repoRoot, eggDir) {
     return '';
 }
 
+function git(args, cwd) {
+    try {
+        return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15000 }).trim();
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * Official "Changes" blocks list the upstream commits that touched the egg file
+ * (commit title, date, author, short SHA). The localized forks keep the full
+ * upstream history plus our own localization commits on top, so we stop at the
+ * first localization commit and read only the upstream part. Files added after
+ * that boundary fall back to their commit in the localized fork.
+ */
+function makeChangesReader(src, source) {
+    const gitRoot = git(['rev-parse', '--show-toplevel'], src) || src;
+    const firstLocalize = git(['log', '--grep=^chore: localize eggs', '--format=%H', '--reverse', '-n', '1'], gitRoot);
+    const boundary = firstLocalize ? git(['rev-parse', `${firstLocalize}^`], gitRoot) : '';
+    const fmt = '%H%x1f%aI%x1f%an%x1f%s';
+    const parse = (out, repo) => out.split('\n').filter(Boolean).map((line) => {
+        const [sha, iso, author, title] = line.split('\x1f');
+        return {
+            sha,
+            url: `https://github.com/${repo}/commit/${sha}`,
+            title,
+            time: iso,
+            date: iso.slice(0, 10),
+            author,
+            short_sha: sha.slice(0, 7),
+        };
+    });
+    return (rel) => {
+        const range = boundary ? [boundary] : [];
+        let entries = parse(git(['log', '-n', '10', `--format=${fmt}`, ...range, '--', rel], gitRoot), source.upstream);
+        if (!entries.length) entries = parse(git(['log', '-n', '3', `--format=${fmt}`, '--', rel], gitRoot), source.fork || source.repo.replace('https://github.com/', ''));
+        return entries;
+    };
+}
+
 await rm(DATA_DIR, { recursive: true, force: true });
 await rm(PUBLIC_EGGS, { recursive: true, force: true });
 await mkdir(DATA_DIR, { recursive: true });
@@ -106,6 +147,7 @@ await mkdir(PUBLIC_EGGS, { recursive: true });
 const usedSlugs = new Set();
 const specs = [];
 const searchDocs = [];
+const untranslated = [];
 let skipped = 0;
 let found = 0;
 
@@ -116,6 +158,7 @@ for (const source of SOURCES) {
         continue;
     }
     found++;
+    const readChanges = makeChangesReader(src, source);
     const files = (await walk(src)).sort((a, b) => a.localeCompare(b));
     if (!files.length) {
         console.warn(`在 ${src} 下没有找到 egg-*.json 文件。`);
@@ -173,6 +216,8 @@ for (const source of SOURCES) {
                 download_url: downloadUrl,
                 issue_url: issueUrl,
                 readme,
+                changes: readChanges(rel),
+                changes_url: `https://github.com/${source.upstream}/commits/main/${rel.split('/').map(encodeURIComponent).join('/')}`,
                 updated_at: egg.exported_at || st.mtime.toISOString(),
                 size: formatSize(Buffer.byteLength(raw)),
             });
@@ -192,6 +237,20 @@ for (const source of SOURCES) {
             spec.port = spec.ports[0]?.ports?.trim() || '';
             const portValues = [...new Set(spec.ports.map((p) => p.ports))];
             spec.ports_summary_short = portValues.slice(0, 2).join(', ') + (portValues.length > 2 ? ` +${portValues.length - 2}` : '');
+
+            // Website-side fallback check only: report untranslated strings so
+            // they can be fixed in the three preset repos. Never translate here.
+            const needsZh = (text) => {
+                const s = String(text || '').trim();
+                if (!/[A-Za-z]{2,}/.test(s) || /[㐀-鿿]/.test(s)) return false;
+                return !/^[A-Z0-9_\-. :/]+$/.test(s);
+            };
+            if (needsZh(spec.name)) untranslated.push({ repo: source.dir, path: rel, field: 'name', text: spec.name });
+            if (needsZh(spec.description)) untranslated.push({ repo: source.dir, path: rel, field: 'description', text: spec.description.slice(0, 120) });
+            for (const v of spec.variables) {
+                if (needsZh(v.name)) untranslated.push({ repo: source.dir, path: rel, field: `variable.name:${v.env_variable}`, text: v.name });
+                if (needsZh(v.description)) untranslated.push({ repo: source.dir, path: rel, field: `variable.description:${v.env_variable}`, text: v.description.slice(0, 120) });
+            }
 
             const outDir = join(PUBLIC_EGGS, slug);
             await mkdir(outDir, { recursive: true });
@@ -295,10 +354,14 @@ const meta = {
     categories: SOURCES.map((s) => ({ value: s.category, label: DISPLAY_LABELS[s.category] || s.label })),
     category_counts: countBy(specs, 'category'),
     runtime_counts: countBy(specs, 'runtimes'),
+    untranslated_count: untranslated.length,
+    untranslated: untranslated.slice(0, 100),
     recent: [...specs].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 6).map((s) => ({
         url: `/egg/${s.slug}/`,
         name: s.name,
         path: `${DISPLAY_LABELS[s.category] || s.category} / ${s.display_path.split('/').slice(1).join('/')}`,
+        commit_title: s.changes[0]?.title || '',
+        commit_url: s.changes[0]?.url || '',
         date: s.updated_at.slice(0, 10),
         updated_at: s.updated_at,
     })),
@@ -312,4 +375,10 @@ await writeFile(join(ROOT, 'public', 'data', 'search.json'), JSON.stringify(sear
 
 console.log(`同步完成：${specs.length} 个预设，${skipped} 个跳过，${searchDocs.length} 条搜索索引，源目录 ${SOURCE_BASE}`);
 console.log('分类统计：' + meta.category_counts.map((c) => `${c.value}=${c.count}`).join('，'));
+if (untranslated.length) {
+    console.warn(`未汉化检测（仅报告，不翻译）：${untranslated.length} 处`);
+    for (const item of untranslated.slice(0, 20)) console.warn(`  ${item.repo}/${item.path} [${item.field}] ${item.text}`);
+} else {
+    console.log('未汉化检测：0 处');
+}
 console.log('已写入 data/eggs.json、data/index.json、data/meta.json、public/data/search.json 与 public/eggs/');

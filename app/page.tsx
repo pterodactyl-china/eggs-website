@@ -80,8 +80,9 @@ export default function HomePage() {
                                     <p className="text-note text-fg-subtle">
                                         <a href={siteHref(r.url)} className="text-ui text-fg-strong hover:text-white">{r.name}</a>
                                     </p>
-                                    <a href={siteHref(r.url)} className="mt-0.5 block truncate font-mono text-mono-sm text-fg-faint transition-colors hover:text-fg-strong">
-                                        {r.path}
+                                    <a href={r.commit_url || siteHref(r.url)} target={r.commit_url ? '_blank' : undefined} rel={r.commit_url ? 'noopener' : undefined}
+                                        className="mt-0.5 block truncate font-mono text-mono-sm text-fg-faint transition-colors hover:text-fg-strong">
+                                        {r.commit_title || r.path}
                                     </a>
                                 </div>
                             </li>
