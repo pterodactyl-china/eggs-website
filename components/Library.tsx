@@ -12,7 +12,9 @@ const LAMP = { games: '#34d399', applications: '#a78bfa', generic: '#f5a524' } a
 function formatDate(value: string): string {
     if (!value) return '';
     const d = new Date(value);
-    return Number.isNaN(d.getTime()) ? value.slice(0, 10) : d.toISOString().slice(0, 10);
+    return Number.isNaN(d.getTime())
+        ? value.slice(0, 10)
+        : new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
 }
 
 type State = { q: string; category: Set<string>; runtime: Set<string>; steam: Set<string>; sort: 'name' | 'updated' };

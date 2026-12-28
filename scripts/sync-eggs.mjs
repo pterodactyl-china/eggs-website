@@ -76,6 +76,13 @@ function formatSize(bytes) {
     return `${(bytes / 1024 / 1024).toFixed(2)} MB`;
 }
 
+/** All displayed/stored timestamps use China Standard Time (Asia/Shanghai, UTC+8). */
+function toShanghaiIso(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value || '');
+    return new Date(d.getTime() + 8 * 3600 * 1000).toISOString().replace(/\.\d{3}Z$/, '+08:00');
+}
+
 async function walk(dir) {
     const found = [];
     for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -122,12 +129,13 @@ function makeChangesReader(src, source) {
     const fmt = '%H%x1f%aI%x1f%an%x1f%s';
     const parse = (out, repo) => out.split('\n').filter(Boolean).map((line) => {
         const [sha, iso, author, title] = line.split('\x1f');
+        const time = toShanghaiIso(iso);
         return {
             sha,
             url: `https://github.com/${repo}/commit/${sha}`,
             title,
-            time: iso,
-            date: iso.slice(0, 10),
+            time,
+            date: time.slice(0, 10),
             author,
             short_sha: sha.slice(0, 7),
         };
@@ -223,7 +231,7 @@ for (const source of SOURCES) {
                 readme,
                 changes: readChanges(rel),
                 changes_url: `https://github.com/${source.upstream}/commits/main/${rel.split('/').map(encodeURIComponent).join('/')}`,
-                updated_at: egg.exported_at || st.mtime.toISOString(),
+                updated_at: toShanghaiIso(egg.exported_at || st.mtime.toISOString()),
                 size: formatSize(Buffer.byteLength(raw)),
             });
 
