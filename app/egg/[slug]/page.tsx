@@ -280,6 +280,35 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
                             </div>
                         </dl>
                     </div>
+                    <div className="flex min-w-0 flex-col bg-black pad-cell">
+                        <h2 className="font-display text-title">{t('files_wings_edits')}</h2>
+                        <p className="mt-2 text-note text-fg-subtle">{t('wings_edits_intro')}</p>
+                        <div className="mt-5 space-y-5">
+                            {Object.entries(egg.config_files).map(([file, cfg]) => {
+                                const c = (cfg && typeof cfg === 'object' ? cfg : {}) as {
+                                    parser?: string;
+                                    find?: Record<string, unknown>;
+                                };
+                                const find = c.find && typeof c.find === 'object' ? c.find : {};
+                                return (
+                                    <div key={file}>
+                                        <p className="flex items-baseline justify-between gap-4 font-mono text-mono-md">
+                                            <span className="break-all text-white">{file}</span>
+                                            <span className="shrink-0 text-fg-faint">{c.parser || 'file'}</span>
+                                        </p>
+                                        <dl className="mt-2 divide-y divide-hairline border-y border-hairline font-mono text-mono-sm">
+                                            {Object.entries(find).map(([key, value]) => (
+                                                <div key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 py-2">
+                                                    <dt className="break-all text-fg-subtle">{key} :</dt>
+                                                    <dd className="break-all text-fg-strong">{key} : {String(value ?? '')}</dd>
+                                                </div>
+                                            ))}
+                                        </dl>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
                 </div>
             </section>
 
