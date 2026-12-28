@@ -68,9 +68,8 @@ export function ThemeSwitch() {
             aria-label={t('theme_toggle')}
             title={t('theme_toggle')}
             onClick={toggle}
-            className="max-sm:hidden"
+            className="inline-flex max-sm:hidden"
             style={{
-                display: 'inline-flex',
                 alignItems: 'center',
                 gap: 2,
                 padding: 2,
