@@ -12,6 +12,8 @@ import { SITE_URL } from '@/lib/site';
 import type { EggsMeta } from '@/lib/types';
 import './global.css';
 
+const GA_MEASUREMENT_ID = 'G-LJ732YJJ0J';
+
 export const metadata: Metadata = {
     metadataBase: new URL(SITE_URL),
     title: {
@@ -30,6 +32,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <html lang={LOCALE === 'zh' ? 'zh-CN' : 'en'} suppressHydrationWarning>
             <head>
                 <script dangerouslySetInnerHTML={{ __html: "(function(){try{var t=localStorage.getItem('theme')||'system';var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var dark=t==='dark'||(t==='system'&&d);var r=document.documentElement;r.classList.toggle('light',!dark);r.classList.toggle('dark',dark);r.style.colorScheme=dark?'dark':'light';}catch(e){}})();" }} />
+                <script async src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`} />
+                <script dangerouslySetInnerHTML={{ __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(GA_MEASUREMENT_ID)});` }} />
             </head>
             <body className="flex min-h-screen flex-col">
                 <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-60 focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-ui focus:text-black">
