@@ -64,11 +64,6 @@ html.dark .shiki span {
   color: var(--shiki-dark) !important;
 }
 
-/* Short preset names stay intact; only the path beside them is squeezed. */
-.egg-name {
-  max-width: 100%;
-}
-
 /* Softer boolean-switch palette than the official saturated #3d7bfd (whose
    light-theme `--color-white` knob renders near-black). Geometry and motion
    stay identical to the official toggle. */
