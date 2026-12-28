@@ -73,6 +73,12 @@ jobs:
       - name: Sync eggs from all three repositories
         run: npm run sync
 
+      # Fallback guard: report any untranslated text found in the three localized
+      # preset repositories. Read-only — translations are committed in the preset
+      # repos themselves, never in this workflow.
+      - name: Check for untranslated presets (report only)
+        run: node scripts/check-untranslated.mjs --meta data/meta.json
+
       - name: Build static export
         run: npm run build
         env:
