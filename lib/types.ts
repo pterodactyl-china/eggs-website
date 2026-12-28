@@ -3,6 +3,7 @@ export interface EggSummary {
     name: string;
     description: string;
     source_path: string;
+    display_path: string;
     filename: string;
     download_url: string;
     source_url: string;
@@ -49,6 +50,7 @@ export interface EggSpec {
     exported_at: string;
     filename: string;
     source_path: string;
+    display_path: string;
     source_url: string;
     download_url: string;
     issue_url: string;

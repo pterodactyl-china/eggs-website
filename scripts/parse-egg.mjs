@@ -36,15 +36,77 @@ function formatRuntimeName(name) {
     return KNOWN_RUNTIMES[key] || name.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 }
 
+const VERSIONED_LABELS = [
+    ['java', 'Java'], ['nodejs', 'Node.js'], ['dotnet', '.NET'],
+    ['python', 'Python'], ['erlang', 'Erlang'],
+];
+const VERSIONLESS_LABELS = [
+    ['wine', 'Wine'], ['mono', 'Mono'], ['box64', 'Box64'], ['rust', 'Rust'],
+    ['debian', 'Debian'], ['ubuntu', 'Ubuntu'], ['alpine', 'Alpine'],
+    ['mariadb', 'MariaDB'], ['mongodb', 'MongoDB'], ['postgres', 'PostgreSQL'],
+    ['redis', 'Redis'], ['mysql', 'MySQL'],
+];
+const RANGE_FAMILIES = ['Java', 'Node.js', '.NET', 'Python', 'Erlang'];
+
+/** Match the official library's friendly runtime labels from an image repo:tag. */
 function imageLabel(ref) {
-    const colon = ref.indexOf(':');
+    const colon = ref.lastIndexOf(':');
     const path = colon === -1 ? ref : ref.slice(0, colon);
-    const tag = colon === -1 ? '' : ref.slice(colon + 1);
-    const name = formatRuntimeName(path.split('/').pop() || path);
-    if (tag.startsWith('java_')) return 'Java ' + tag.slice(5).replace(/_/g, ' ');
-    if (/^(debian|ubuntu|alpine|bookworm|bullseye)$/i.test(tag)) return `${name}, ${tag[0].toUpperCase()}${tag.slice(1)}`;
-    if (tag.includes('_')) return `${name}, ${tag.replace(/_/g, ' ')}`;
-    return tag ? `${name}, ${tag}` : name;
+    const tag = (colon === -1 ? '' : ref.slice(colon + 1)).toLowerCase();
+    const repo = (path.split('/').pop() || path).toLowerCase();
+
+    if (repo === 'steamcmd') {
+        const labels = ['SteamCMD'];
+        const os = { debian: 'Debian', ubuntu: 'Ubuntu', proton: 'Proton', dotnet: '.NET', runtime: 'Steam Runtime' }[tag];
+        if (os) labels.push(os);
+        return labels.join(', ');
+    }
+    if (repo === 'yolks') {
+        for (const [prefix, display] of VERSIONED_LABELS) {
+            if (tag !== prefix && !tag.startsWith(`${prefix}_`)) continue;
+            const m = tag.match(new RegExp(`^${prefix}_(\\d+(?:\\.\\d+)?)(?:_to_(\\d+(?:\\.\\d+)?))?`));
+            return m ? `${display} ${m[2] ? `${m[1]} to ${m[2]}` : m[1]}` : display;
+        }
+        for (const [prefix, display] of VERSIONLESS_LABELS) {
+            if (tag === prefix || tag.startsWith(`${prefix}_`)) return display;
+        }
+        return 'yolks';
+    }
+    if (repo === 'games') {
+        const clean = tag.replace(/_(bookworm|bullseye|alpine|ubuntu)[\d._-]*$/i, '');
+        return `${clean.replace(/_/g, ' ')} image`;
+    }
+    return repo;
+}
+
+/** Official library collapses multiple versions of one runtime into "X min to max". */
+function collapseRuntimeRanges(labels) {
+    const out = [];
+    const seen = new Set();
+    for (const label of labels) {
+        if (seen.has(label)) continue;
+        const m = label.match(/^([A-Za-z.]+) (\d+(?:\.\d+)?)$/);
+        if (!m || !RANGE_FAMILIES.includes(m[1])) {
+            out.push(label);
+            seen.add(label);
+            continue;
+        }
+        const family = m[1];
+        const versions = labels
+            .map((l) => l.match(new RegExp(`^${family.replace('.', '\\.')} (\\d+(?:\\.\\d+)?)$`)))
+            .filter(Boolean)
+            .map((v) => v[1])
+            .sort((a, b) => Number(a) - Number(b));
+        const min = versions[0];
+        const max = versions[versions.length - 1];
+        const merged = versions.length > 1 && min !== max ? `${family} ${min} to ${max}` : label;
+        if (!seen.has(merged)) {
+            out.push(merged);
+            seen.add(merged);
+        }
+        for (const v of versions) seen.add(`${family} ${v}`);
+    }
+    return out;
 }
 
 function parseDockerImages(egg) {
@@ -164,7 +226,11 @@ export function parseEgg(egg, context = {}) {
     const startupConfig = jsonField(config.startup);
     const ports = parsePorts(readme, configFiles, startup);
     const runtimes = deriveRuntimes(dockerImages);
-    const runtimeLabels = [...new Set(dockerImages.flatMap((i) => i.label.split(',').map((p) => p.trim())))].slice(0, 3);
+    const runtimeLabels = collapseRuntimeRanges([...new Set(dockerImages.flatMap((i) => {
+        const ref = str(i.image);
+        const source = ref.includes('/') || ref.includes(':') ? imageLabel(ref) : str(i.label);
+        return source.split(',').map((p) => p.trim()).filter(Boolean);
+    }))]).slice(0, 3);
 
     const name = str(egg.name || context.name || 'Untitled egg');
     const slug = str(context.slug);
@@ -183,6 +249,7 @@ export function parseEgg(egg, context = {}) {
         exported_at: str(egg.exported_at || ''),
         filename,
         source_path: str(context.source_path || ''),
+        display_path: str(context.display_path || context.source_path || ''),
         source_url: str(context.source_url || ''),
         download_url: str(context.download_url || ''),
         issue_url: str(context.issue_url || ''),
