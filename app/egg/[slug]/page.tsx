@@ -299,8 +299,8 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
                                         <dl className="mt-2 divide-y divide-hairline border-y border-hairline font-mono text-mono-sm">
                                             {Object.entries(find).map(([key, value]) => (
                                                 <div key={key} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4 py-2">
-                                                    <dt className="break-all text-fg-subtle">{key} :</dt>
-                                                    <dd className="break-all text-fg-strong">{key} : {String(value ?? '')}</dd>
+                                                    <dt className="break-all text-fg-subtle">{key}</dt>
+                                                    <dd className="break-all text-fg-strong">{String(value ?? '')}</dd>
                                                 </div>
                                             ))}
                                         </dl>
