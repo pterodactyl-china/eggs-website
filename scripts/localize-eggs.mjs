@@ -1,9 +1,11 @@
 // Localize the three pterodactyl-china egg repositories in place.
 //
-// For every egg-*.json, store the original English strings in `name_en` /
-// `description_en` (and the same for every variable) and put the Chinese text in
-// the original fields so Panel imports and this website both display Chinese.
-// Slugs are derived from `name_en`, so they stay stable when translations change.
+// For every egg-*.json, replace the English strings in `name`, `description`
+// and variables[].name/description with Chinese in place, without adding any
+// extra fields to the preset files. Chinese/English detection is based on the
+// text itself (Chinese characters vs. English prose), not on a `_en` field;
+// stable ASCII slugs come from `name_en` when an older preset has one, or from
+// the directory/file name (falling back to a stable hash) otherwise.
 //
 // Usage:
 //   node scripts/localize-eggs.mjs
@@ -254,7 +256,8 @@ for (const file of files) {
         || (isChinese(egg.name) ? egg.name : (zhFor(nameEn) || nameEn));
     if (!isChinese(nameZh)) missingName++;
     if (!isChinese(egg.name) || NAMES[nameEn] || STEAM_NAMES[nameEn]) {
-        next = patchField(next, 'name', nameZh, true);
+        // Never add *_en fields: keep preset JSON in the original panel export shape.
+        next = patchField(next, 'name', nameZh, false);
     }
 
     const descZh = isChinese(egg.description) ? egg.description : (zhFor(descEn) || descEn);
