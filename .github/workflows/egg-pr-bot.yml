@@ -1,0 +1,131 @@
+# Reusable compliance bot for egg preset pull requests.
+# Called by pterodactyl-china/{game,application,generic}-eggs on pull_request_target.
+# Only trusted scripts from eggs-website@main are executed; PR files are data only.
+name: Egg PR compliance bot
+
+on:
+  workflow_call:
+    secrets:
+      WEB_PAT:
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: egg-pr-bot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  compliance:
+    runs-on: ubuntu-latest
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+      HEAD_REF: ${{ github.event.pull_request.head.ref }}
+      REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ secrets.WEB_PAT || github.token }}
+      BOT_TOKEN: ${{ secrets.WEB_PAT || github.token }}
+    steps:
+      - name: Checkout trusted tooling
+        uses: actions/checkout@v5
+        with:
+          repository: pterodactyl-china/eggs-website
+          ref: main
+          path: tools
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Checkout yolks catalog
+        uses: actions/checkout@v5
+        with:
+          repository: pterodactyl-china/yolks
+          path: catalogs/yolks
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout pterodactyl-yolks catalog
+        uses: actions/checkout@v5
+        with:
+          repository: vlssu/pterodactyl-yolks
+          path: catalogs/ptero-yolks
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout PR head (data only, no credentials)
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
+          persist-credentials: false
+          token: ${{ secrets.WEB_PAT || github.token }}
+
+      - name: Checkout PR base (data only, no credentials)
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+
+      - name: List changed files
+        run: |
+          gh pr view "$PR_NUMBER" --json files --jq '[.files[].path]' > changed.json
+          cat changed.json
+
+      - name: Check and auto-fix preset standards
+        run: |
+          node tools/scripts/egg-pr-bot.mjs \
+            --pr-dir pr --base-dir base --files changed.json \
+            --tools-dir tools --catalogs-dir catalogs \
+            --output report.json --comment-file comment.md
+
+      - name: Commit auto-fixes back to PR branch
+        id: push
+        working-directory: pr
+        run: |
+          python3 - <<'PY' > paths.nul
+          import json, sys
+          report = json.load(open('../report.json', encoding='utf-8'))
+          sys.stdout.buffer.write('\0'.join(report['changedFiles']).encode('utf-8'))
+          PY
+          if [ -s paths.nul ]; then
+            git add --pathspec-from-file=paths.nul --pathspec-file-nul
+          fi
+          if git diff --cached --quiet; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "bot(预设规范): 自动修复汉化、镜像与 README 索引"
+          git remote add bot "https://x-access-token:${BOT_TOKEN}@github.com/${HEAD_REPO}.git"
+          if git push bot "HEAD:refs/heads/${HEAD_REF}"; then
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::无法向 PR 分支推送自动修复（可能是 Fork 无写权限），已在 PR 评论中给出修改建议。"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment report on PR
+        run: |
+          MARKER='<!-- pterodactyl-china egg-pr-bot -->'
+          EXISTING=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --jq ".[] | select(.body | startswith(\"${MARKER}\")) | .id" | head -n 1)
+          if [ -n "$EXISTING" ]; then
+            python3 -c 'import json; print(json.dumps({"body": open("comment.md", encoding="utf-8").read()}))' > body.json
+            gh api -X PATCH "repos/${REPO}/issues/comments/${EXISTING}" --input body.json > /dev/null
+          else
+            gh pr comment "$PR_NUMBER" --body-file comment.md
+          fi
+
+      - name: Gate merge on remaining manual issues
+        run: |
+          BLOCKED=$(python3 -c 'import json; print("true" if json.load(open("report.json", encoding="utf-8"))["blocked"] else "false")')
+          if [ "$BLOCKED" = "true" ]; then
+            echo "::error::预设仍存在无法自动修复的规范问题，请按 PR 评论中的建议修改后重新推送。"
+            exit 1
+          fi
