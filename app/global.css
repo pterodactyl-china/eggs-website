@@ -64,3 +64,12 @@ html.dark .shiki span {
   color: var(--shiki-dark) !important;
 }
 
+/* Official.css only ships .line-clamp-1; Chinese descriptions are longer than
+   upstream English, so allow two lines before the ellipsis in the egg list. */
+.line-clamp-2 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
