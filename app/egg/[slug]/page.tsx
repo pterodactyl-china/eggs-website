@@ -242,7 +242,7 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
             </section>
 
             {/* ---- Startup / variables ----------------------------------- */}
-            <section id="startup" className="wrapper rail-ticks border-t">
+            <section id="startup" className="wrapper rail-ticks overflow-hidden border-t">
                 <StartupEditor
                     startup={egg.startup}
                     variables={egg.variables}
