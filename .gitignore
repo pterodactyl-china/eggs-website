@@ -9,3 +9,4 @@ public/data/
 *.tsbuildinfo
 *.log
 .DS_Store
+public/api/
