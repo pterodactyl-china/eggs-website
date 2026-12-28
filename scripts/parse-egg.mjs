@@ -23,6 +23,10 @@ const KNOWN_RUNTIMES = {
 };
 
 const str = (v) => (typeof v === 'string' ? v : v == null ? '' : String(v));
+/** Terminal console patterns sometimes carry ANSI escape codes; strip them for display. */
+const stripAnsi = (v) => str(v)
+    .replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g, '')
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '');
 const arr = (v) => (Array.isArray(v) ? v : []);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const jsonField = (v) => {
@@ -264,8 +268,8 @@ export function parseEgg(egg, context = {}) {
         install_script_lines: installScript ? installScript.split('\n').length : 0,
         features,
         startup,
-        stop: str(config.stop || ''),
-        done: str(startupConfig.done || ''),
+        stop: stripAnsi(config.stop || ''),
+        done: stripAnsi(startupConfig.done || ''),
         config_files: configFiles,
         logs: jsonField(config.logs),
         file_denylist: arr(egg.file_denylist),
