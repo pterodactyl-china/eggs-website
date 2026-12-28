@@ -116,8 +116,9 @@ async function translateAll(todo) {
         const results = await edgeBatch(batch);
         for (let j = 0; j < batch.length; j++) {
             const key = batch[j];
-            const zh = results[j] || (await myMemory(key));
-            if (zh) cache[key] = zh;
+            const edge = results[j];
+            const zh = (edge && isChinese(edge) ? edge : '') || (await myMemory(key));
+            if (zh && isChinese(zh)) cache[key] = zh;
         }
         done += batch.length;
         if (done % 100 < 25 || done === todo.length) {

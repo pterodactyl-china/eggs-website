@@ -115,7 +115,7 @@ jobs:
             python3 -c 'import json; print(json.dumps({"body": open("comment.md", encoding="utf-8").read()}))' > body.json
             gh api -X PATCH "repos/${REPO}/issues/comments/${EXISTING}" --input body.json > /dev/null
           else
-            gh pr comment "$PR_NUMBER" --body-file comment.md
+            gh issue comment "$PR_NUMBER" --repo "$REPO" --body-file comment.md
           fi
 
       - name: Gate merge on remaining manual issues

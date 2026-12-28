@@ -496,9 +496,9 @@ async function main() {
                 { EGGS_DIR: args.prDir, EGGS_ROOT: args.catalogsDir, ONLY_FILES: readmeTargets.join('\n') });
         }
     }
-    // Auto-fix pass 3: README index entries for new presets.
-    const indexEligible = files.filter((f) => validEggFiles.includes(f) || !isEggPath(f));
-    await patchReadmeIndexes(args.prDir, indexEligible, args.baseDir);
+    // Auto-fix pass 3: README index entries for new presets (root/parent README
+    // may not appear in the PR file list, so pass all changed egg paths too).
+    await patchReadmeIndexes(args.prDir, files, args.baseDir);
 
     const after = await collectIssues(args.prDir, files, args.baseDir);
     const key = (x) => `${x.code}|${x.path}|${x.field}`;
