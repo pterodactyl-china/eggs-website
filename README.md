@@ -103,7 +103,7 @@ https://eggs.pterodactyl.top
 
 三个 egg 仓库均通过 `egg-pr-bot.yml` 调用本仓库的 `.github/workflows/egg-pr-bot.yml`（`pull_request_target`，只执行本仓库的可信脚本，PR 文件仅作为数据读取）。规则与自动修复逻辑集中在 `scripts/egg-pr-bot.mjs`。
 
-- **可自动修复并回推 PR 分支**：补齐 `name_en`、汉化 `name` / `description` / 变量文案与 README、替换国内 Docker 镜像、注入安装脚本 GitHub 镜像头、按字母顺序补入主 README 与分类 README 索引。
+- **可自动修复并回推 PR 分支**：汉化 `name` / `description` / 变量文案与 README、替换国内 Docker 镜像、注入安装脚本 GitHub 镜像头、按字母顺序补入主 README 与分类 README 索引（`name_en` 为可选字段，机器人不强制要求）。
 - **无法自动修复，阻断合并并逐条给出建议**：JSON 语法错误、缺少必填字段、变量命名或重复、第三方/未收录镜像、`docker_images` 键被误写成镜像 URL、启动命令直接执行 `.sh`、高危安装命令、缺失同目录 README。
 - 机器人会更新同一条 PR 评论，并把 `Egg PR compliance bot / compliance` 作为必选状态检查；在分支保护中勾选该检查即可阻止不规范 PR 合并。来自 Fork 且 `WEB_PAT` 无 Fork 写权限时，机器人只评论建议，不回推提交。
 

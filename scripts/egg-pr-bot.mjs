@@ -181,15 +181,6 @@ async function checkEgg(prDir, rel, existsInBase, issues) {
         }
     }
 
-    if (!egg.name_en) {
-        if (!hasChinese(egg.name) && /^[A-Za-z0-9]/.test(String(egg.name || '').trim())) {
-            issues.push(issue('missing-name-en', rel, 'name_en', egg.name,
-                '缺少 name_en（稳定 slug 依据），机器人可从英文 name 自动补齐。'));
-        } else {
-            issues.push(issue('missing-name-en', rel, 'name_en', egg.name,
-                '缺少 name_en（稳定 slug 依据），请补充上游英文原名，避免详情页链接随中文译名变化。'));
-        }
-    }
     for (const [key, label] of [['name', '预设名称'], ['description', '预设描述']]) {
         if (needsZh(egg[key])) {
             issues.push(issue('untranslated', rel, key, String(egg[key]).slice(0, 120),
@@ -260,17 +251,22 @@ async function checkEgg(prDir, rel, existsInBase, issues) {
         }
     }
     if (!existsInBase) {
-        checkIndex(prDir, rel, egg.name || '', issues);
+        await checkIndex(prDir, rel, egg.name || '', issues);
     }
 }
 
+const hasIndexLink = (text, dir) => {
+    const plain = dir.split('/').pop();
+    return [`](./${dir})`, `](${dir})`, `](${plain})`, `](${encodeURIComponent(plain)})`]
+        .some((needle) => String(text).includes(needle));
+};
+
 async function checkIndex(prDir, rel, name, issues) {
     const dir = norm(dirname(rel));
-    const link = `](./${dir})`;
     const rootReadme = join(prDir, 'README.md');
     if (existsSync(rootReadme)) {
         const text = await readFile(rootReadme, 'utf8');
-        if (!text.includes(link)) {
+        if (!hasIndexLink(text, dir)) {
             issues.push(issue('missing-readme-index', 'README.md', '', `#### [${name}](./${dir})`,
                 '主 README.md 未按规范收录该预设（机器人会自动按字母顺序补入索引）。'));
         }
@@ -280,7 +276,7 @@ async function checkIndex(prDir, rel, name, issues) {
         const parentReadme = join(prDir, parent, 'README.md');
         if (existsSync(parentReadme)) {
             const text = await readFile(parentReadme, 'utf8');
-            if (!text.includes(`](${dir.split('/').pop()})`)) {
+            if (!hasIndexLink(text, dir)) {
                 issues.push(issue('missing-readme-index', norm(join(parent, 'README.md')), '',
                     `[${name}](${dir.split('/').pop()})`,
                     '分类目录 README.md 未收录该预设（机器人会自动补入索引）。'));
@@ -306,49 +302,26 @@ async function collectIssues(prDir, files, baseDir) {
     return issues;
 }
 
-async function patchNameEn(prDir, files) {
-    const changed = [];
-    for (const rel of files) {
-        if (!isEggPath(rel)) continue;
-        const full = join(prDir, rel);
-        const raw = await readFile(full, 'utf8');
-        let egg;
-        try { egg = JSON.parse(raw); } catch { continue; }
-        if (egg.name_en || !egg.name || hasChinese(egg.name)) continue;
-        const m = raw.match(/^([ ]*"name": )("(?:[^"\\]|\\.)*")(,?)(\r?)$/m);
-        if (!m) continue;
-        const indent = m[1].match(/^ */)[0];
-        const next = raw.replace(m[0], `${m[0]}${m[4]}${indent}"name_en": ${m[2]}${m[3]}`);
-        try {
-            JSON.parse(next);
-        } catch {
-            continue;
-        }
-        await writeFile(full, next);
-        changed.push(rel);
-    }
-    return changed;
-}
-
 function insertRootIndex(text, name, dir) {
-    const entry = `#### [${name}](./${dir})`;
+    const eol = text.includes('\r\n') ? '\r\n' : '\n';
     const lines = text.split(/(\r?\n)/);
     const indexes = [];
     for (let i = 0; i < lines.length; i += 2) {
-        if (/^#### \[/.test(lines[i])) indexes.push(i);
+        if (/^#{3,6} \[/.test(lines[i])) indexes.push(i);
     }
-    if (!indexes.length) return null;
+    if (!indexes.length) return `${text.replace(/(\r?\n)*$/, '')}${eol}${eol}### [${name}](./${dir})${eol}`;
+    const level = lines[indexes[0]].match(/^(#{3,6}) /)[1];
+    const entry = `${level} [${name}](./${dir})`;
     const normName = (s) => String(s).replace(/^《|》$/g, '').replace(/[^A-Za-z0-9\u3400-\u9fff]+/g, '').toLowerCase();
     const target = normName(name);
     let pos = indexes[indexes.length - 1] + 2;
     for (const i of indexes) {
-        const m = lines[i].match(/^#### \[([^\]]+)\]/);
+        const m = lines[i].match(/^#{3,6} \[([^\]]+)\]/);
         if (m && target && normName(m[1]).localeCompare(target, 'en') > 0) {
             pos = i;
             break;
         }
     }
-    const eol = text.includes('\r\n') ? '\r\n' : '\n';
     lines.splice(pos, 0, entry, eol);
     return lines.join('');
 }
@@ -375,7 +348,7 @@ async function patchReadmeIndexes(prDir, files, baseDir) {
         const rootPath = join(prDir, 'README.md');
         if (existsSync(rootPath)) {
             const text = await readFile(rootPath, 'utf8');
-            if (!text.includes(`](./${dir})`)) {
+            if (!hasIndexLink(text, dir)) {
                 const next = insertRootIndex(text, name, dir);
                 if (next && next !== text) {
                     await writeFile(rootPath, next);
@@ -389,7 +362,7 @@ async function patchReadmeIndexes(prDir, files, baseDir) {
             if (existsSync(parentPath)) {
                 const text = await readFile(parentPath, 'utf8');
                 const child = dir.split('/').pop();
-                if (!text.includes(`](${child})`)) {
+                if (!hasIndexLink(text, dir)) {
                     const next = insertParentIndex(text, name, child);
                     if (next && next !== text) {
                         await writeFile(parentPath, next);
@@ -449,7 +422,7 @@ function renderComment(report) {
         }
         lines.push('');
     }
-    lines.push('> 规范参考：面板导出格式、中文字段（保留 `name_en`）、国内 Docker 镜像、安装脚本 GitHub 镜像头、同目录与主 README 索引。');
+    lines.push('> 规范参考：面板导出格式、中文字段（`name_en` 可选）、国内 Docker 镜像、安装脚本 GitHub 镜像头、同目录与主 README 索引。');
     return lines.join('\n') + '\n';
 }
 
@@ -476,9 +449,7 @@ async function main() {
         } catch { /* invalid JSON is already reported for manual fix */ }
     }
 
-    // Auto-fix pass 1: stable English slug before localization.
-    await patchNameEn(args.prDir, validEggFiles);
-    // Auto-fix pass 2: reuse the repo's existing localization and mirror scripts.
+    // Auto-fix: reuse the repo's existing localization and mirror scripts.
     const eggList = validEggFiles.join('\n');
     if (validEggFiles.length) {
         const env = { EGGS_DIR: args.prDir, EGGS_ROOT: args.catalogsDir, ONLY_FILES: eggList };
