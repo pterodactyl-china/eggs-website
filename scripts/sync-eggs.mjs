@@ -405,7 +405,7 @@ await writeFile(join(DATA_DIR, 'eggs.json'), JSON.stringify(specs));
 await writeFile(join(DATA_DIR, 'index.json'), JSON.stringify(summaries));
 await writeFile(join(DATA_DIR, 'meta.json'), JSON.stringify(meta, null, 2) + '\n');
 await writeFile(join(ROOT, 'public', 'data', 'search.json'), JSON.stringify(searchDocs));
-await writeFile(join(ROOT, 'public', 'api', 'eggs.json'), JSON.stringify(apiEntries));
+await writeFile(join(ROOT, 'public', 'api', 'eggs.json'), JSON.stringify(apiEntries, null, 2) + '\n');
 
 console.log(`同步完成：${specs.length} 个预设，${skipped} 个跳过，${searchDocs.length} 条搜索索引，源目录 ${SOURCE_BASE}`);
 console.log('分类统计：' + meta.category_counts.map((c) => `${c.value}=${c.count}`).join('，'));
