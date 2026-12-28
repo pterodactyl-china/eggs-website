@@ -172,13 +172,33 @@ async function edgeBatch(texts) {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
             if (!Array.isArray(data) || data.length !== texts.length) throw new Error('response length mismatch');
-            return data.map((item) => String(item?.translations?.[0]?.text || '').trim());
+            return data.map((item, idx) => {
+                const zh = String(item?.translations?.[0]?.text || '').trim();
+                return hasChinese(zh) || !hasLatinWords(texts[idx]) ? zh : '';
+            });
         } catch (err) {
-            if (attempt === 2) console.warn('Edge 翻译失败，跳过该批次：', err.message);
+            if (attempt === 2) console.warn('Edge 翻译失败，尝试 MyMemory：', err.message);
             await new Promise((r) => setTimeout(r, 400 * (attempt + 1)));
         }
     }
-    return [];
+    return texts.map(() => '');
+}
+
+async function myMemory(text) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+            const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text.slice(0, 480))}&langpair=en|zh-CN`;
+            const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+            const data = await res.json();
+            const zh = String(data?.responseData?.translatedText || '')
+                .replace(/^《(.*)》$/, '$1').replace(/^"(.*)"$/, '$1').trim();
+            if (data.responseStatus === 200 && hasChinese(zh)) return tidy(zh);
+        } catch (err) {
+            if (attempt === 1) console.warn('MyMemory 翻译失败：', err.message);
+        }
+        await new Promise((r) => setTimeout(r, 500 * (attempt + 1)));
+    }
+    return '';
 }
 
 // Pass 1: collect translatable lines and their protected-token context.
@@ -226,8 +246,8 @@ for (let i = 0; i < todo.length; i += 25) {
     const results = await edgeBatch(batch);
     for (let j = 0; j < batch.length; j++) {
         const key = batch[j];
-        const zh = results[j];
-        if (zh && !/^(?:pctok|lnk|trm)\d+q$/.test(zh)) cache[key] = zh;
+        const zh = results[j] || (hasLatinWords(key) ? await myMemory(key) : '');
+        if (zh && hasChinese(zh) && !/^(?:pctok|lnk|trm)\d+q$/.test(zh)) cache[key] = zh;
     }
     if ((i + 25) % 100 < 25 || i + 25 >= todo.length) {
         console.log(`已处理 ${Math.min(i + 25, todo.length)}/${todo.length}`);

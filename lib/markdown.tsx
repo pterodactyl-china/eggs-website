@@ -11,6 +11,20 @@ function safeUrl(url: string): string | null {
     return null;
 }
 
+// Upstream READMEs embed contributor tables and badges as raw HTML. Strip
+// comments, executable elements, inline event handlers and unsafe URLs before
+// rendering that block.
+function sanitizeHtml(raw: string): string {
+    return raw
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<(script|style|iframe|object|embed|form|svg|math)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/<(script|style|iframe|object|embed|form|link|meta|base|input|button)\b[^>]*\/?>/gi, '')
+        .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+        .replace(/\s(?:href|src)\s*=\s*(["']?)\s*(?:javascript|vbscript|data)\s*:[^"'\s>]*\1/gi, '');
+}
+
+const HTML_BLOCK = /^\s*(?:<!--|<(?:table|thead|tbody|tr|td|th|div|p|span|details|summary|img|a|br|hr|sub|sup|b|strong|em|blockquote|ul|ol|li|h[1-6]|pre|code|center|font|small)\b)/i;
+
 function inline(text: string, keyPrefix: string): ReactNode[] {
     const out: ReactNode[] = [];
     const pattern = /!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|\*([^*]+)\*/g;
@@ -58,6 +72,21 @@ export function Markdown({ source }: { source: string }) {
             while (i < lines.length && !/^```\s*$/.test(lines[i])) code.push(lines[i++]);
             i++;
             blocks.push(<pre key={`b${blocks.length}`}><code>{code.join('\n')}</code></pre>);
+            continue;
+        }
+
+        // Raw HTML block (contributor tables, avatar badges, etc.)
+        if (HTML_BLOCK.test(line)) {
+            const html: string[] = [];
+            while (i < lines.length && lines[i].trim()) {
+                const cur = lines[i++];
+                html.push(cur);
+                if (/<!--\s*prettier-ignore-end\s*-->|<\/(?:table|div|details|blockquote|ul|ol|pre|p)>\s*$/i.test(cur.trim())) break;
+            }
+            const clean = sanitizeHtml(html.join('\n')).trim();
+            if (clean) blocks.push(
+                <div key={`b${blocks.length}`} className="readme-html" dangerouslySetInnerHTML={{ __html: clean }} />,
+            );
             continue;
         }
 
@@ -123,6 +152,7 @@ export function Markdown({ source }: { source: string }) {
         // Paragraph (join adjacent plain lines)
         const para: string[] = [];
         while (i < lines.length && lines[i].trim()
+            && !HTML_BLOCK.test(lines[i])
             && !/^(#{1,6}\s|```|>|\s*([-*+]|\d+\.)\s|(-{3,}|\*{3,}|_{3,})\s*$)/.test(lines[i])) {
             para.push(lines[i].trim());
             i++;
