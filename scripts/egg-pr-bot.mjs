@@ -304,26 +304,44 @@ async function collectIssues(prDir, files, baseDir) {
 
 function insertRootIndex(text, name, dir) {
     const eol = text.includes('\r\n') ? '\r\n' : '\n';
-    const lines = text.split(/(\r?\n)/);
-    const indexes = [];
-    for (let i = 0; i < lines.length; i += 2) {
-        if (/^#{3,6} \[/.test(lines[i])) indexes.push(i);
+    // Split keeping line endings: even indices are content, odd are EOLs.
+    const parts = text.split(/(\r?\n)/);
+    const content = [];
+    for (let i = 0; i < parts.length; i += 2) content.push(i);
+    const headings = [];
+    for (const i of content) {
+        const m = parts[i].match(/^(#{3,6}) \[([^\]]+)\]/);
+        if (m) headings.push({ i, level: m[1], title: m[2] });
     }
-    if (!indexes.length) return `${text.replace(/(\r?\n)*$/, '')}${eol}${eol}### [${name}](./${dir})${eol}`;
-    const level = lines[indexes[0]].match(/^(#{3,6}) /)[1];
-    const entry = `${level} [${name}](./${dir})`;
+    if (!headings.length) return `${text.replace(/(\r?\n)*$/, '')}${eol}${eol}### [${name}](./${dir})${eol}`;
+    const linkPrefix = parts[headings[0].i].includes('](./') ? './' : '';
+    const entry = `${headings[0].level} [${name}](${linkPrefix}${dir})`;
     const normName = (s) => String(s).replace(/^《|》$/g, '').replace(/[^A-Za-z0-9\u3400-\u9fff]+/g, '').toLowerCase();
     const target = normName(name);
-    let pos = indexes[indexes.length - 1] + 2;
-    for (const i of indexes) {
-        const m = lines[i].match(/^#{3,6} \[([^\]]+)\]/);
-        if (m && target && normName(m[1]).localeCompare(target, 'en') > 0) {
-            pos = i;
-            break;
+    const block = [entry, eol, '', eol];
+
+    // Insert before the first alphabetically later heading block, keeping a
+    // blank line before and after; never split a heading from its paragraph.
+    for (const h of headings) {
+        if (target && normName(h.title).localeCompare(target, 'en') > 0) {
+            const before = [];
+            if (h.i >= 2 && parts[h.i - 2].trim() !== '') before.push('', eol);
+            parts.splice(h.i, 0, ...before, ...block);
+            return parts.join('');
         }
     }
-    lines.splice(pos, 0, entry, eol);
-    return lines.join('');
+
+    // Otherwise append after the last preset paragraph, before a trailing footer.
+    const lastContent = content.filter((i) => parts[i].trim()).pop();
+    if (lastContent === undefined) return `${entry}${eol}`;
+    let at = content.find((i) => i > lastContent && /^\s*---+\s*$/.test(parts[i]));
+    if (at !== undefined) {
+        const before = at >= 2 && parts[at - 2].trim() !== '' ? ['', eol] : [];
+        parts.splice(at, 0, ...before, ...block);
+    } else {
+        parts.splice(lastContent + 2, 0, '', eol, ...block);
+    }
+    return parts.join('');
 }
 
 function insertParentIndex(text, name, childDir) {
