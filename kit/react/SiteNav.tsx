@@ -33,6 +33,8 @@ export interface SiteNavProps {
   search?: ReactNode;
   /** controls only this site has: a theme switch, an account menu */
   actions?: ReactNode;
+  /** extra controls shown inside the mobile sheet menu */
+  sheetActions?: ReactNode;
 }
 
 // A hover opens a menu after a short wait, so a pointer that only crosses
@@ -45,7 +47,7 @@ const FADE_OUT = 220;
 
 const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export function SiteNav({ current, search, actions }: SiteNavProps) {
+export function SiteNav({ current, search, actions, sheetActions }: SiteNavProps) {
   return (
     <header className="sticky top-0 z-50 border-b bg-black/90 backdrop-blur-md">
       <nav aria-label={t('nav_brand')} className="wrapper flex h-nav items-center gap-6 px-gutter sm:px-gutter-lg">
@@ -59,7 +61,7 @@ export function SiteNav({ current, search, actions }: SiteNavProps) {
             <GitHubMark className="size-4" />
             GitHub
           </a>
-          <Sheet current={current} />
+          <Sheet current={current} sheetActions={sheetActions} />
         </div>
       </nav>
     </header>
@@ -407,7 +409,7 @@ function Item({ link, current, large }: { link: NavLink; current: SiteId; large?
 
 /* ---- Phones: the full-screen menu --------------------------------------- */
 
-function Sheet({ current }: { current: SiteId }) {
+function Sheet({ current, sheetActions }: { current: SiteId; sheetActions?: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [expanded, setExpanded] = useState<MenuId | null>(() => MENUS.find((m) => m.site === current)?.id ?? null);
 
@@ -518,6 +520,12 @@ function Sheet({ current }: { current: SiteId }) {
                 </section>
               );
             })}
+
+            {sheetActions && (
+              <div className="flex flex-wrap items-center gap-3 border-t px-gutter py-4 sm:px-gutter-lg">
+                {sheetActions}
+              </div>
+            )}
 
             <div className="mt-auto grid grid-cols-3 gap-3 px-gutter py-6 sm:px-gutter-lg">
               <a href={GITHUB_URL} className="btn btn-ghost">

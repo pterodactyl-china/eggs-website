@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { GITHUB_MIRRORS, getMirrorChoice, resolveMirrorBase, setMirrorChoice, subscribeMirrorChange } from '@/lib/github-mirror';
 
 /** Download source used for egg downloads and GitHub links inside install scripts. */
-export function GithubMirrorSelect() {
+export function GithubMirrorSelect({ visibleOnMobile = false }: { visibleOnMobile?: boolean }) {
     const [choice, setChoice] = useState('auto');
     const [active, setActive] = useState('');
     const [open, setOpen] = useState(false);
@@ -42,7 +42,7 @@ export function GithubMirrorSelect() {
     const shown = choice === 'auto' ? active || '自动选择' : selected.label;
 
     return (
-        <div ref={root} className="relative shrink-0 max-sm:hidden" title={choice === 'auto' ? `下载源 · 自动选择：${active || '检测中…'}` : `下载源 · ${selected.label}`}>
+        <div ref={root} className={visibleOnMobile ? 'relative shrink-0' : 'relative shrink-0 max-sm:hidden'} title={choice === 'auto' ? `下载源 · 自动选择：${active || '检测中…'}` : `下载源 · ${selected.label}`}>
             <button
                 type="button"
                 aria-label="下载源"

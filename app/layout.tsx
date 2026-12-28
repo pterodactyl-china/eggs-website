@@ -52,7 +52,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                             <Search className="size-4 shrink-0 text-fg-faint" strokeWidth={1.75} aria-hidden="true" />
                         </button>
                     </>
-                } actions={<><ThemeSwitch /><GithubMirrorSelect /></>} />
+                } actions={<><ThemeSwitch /><GithubMirrorSelect /></>}
+                  sheetActions={<><ThemeSwitch visibleOnMobile /><GithubMirrorSelect visibleOnMobile /></>} />
                 <main id="main" className="w-full flex-1">
                     {children}
                 </main>

@@ -28,7 +28,7 @@ function applyChoice(choice: Choice): 'light' | 'dark' {
     return dark ? 'dark' : 'light';
 }
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ visibleOnMobile = false }: { visibleOnMobile?: boolean }) {
     const [resolved, setResolved] = useState<'light' | 'dark'>('dark');
     const [mounted, setMounted] = useState(false);
 
@@ -68,7 +68,7 @@ export function ThemeSwitch() {
             aria-label={t('theme_toggle')}
             title={t('theme_toggle')}
             onClick={toggle}
-            className="inline-flex max-sm:hidden"
+            className={visibleOnMobile ? 'inline-flex' : 'inline-flex max-sm:hidden'}
             style={{
                 alignItems: 'center',
                 gap: 2,
