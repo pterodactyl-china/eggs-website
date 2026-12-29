@@ -176,7 +176,7 @@ export function StartupEditor({ startup, variables, port, intro, light }: {
         <div>
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
                 <div className="pad-cell">{intro}</div>
-                <div className="relative isolate flex items-center border-t border-hairline bg-surface-flat px-gutter py-10 sm:px-gutter-lg lg:border-t-0 lg:border-l lg:py-16">
+                <div className="relative isolate flex items-center bg-surface-flat px-gutter py-10 sm:px-gutter-lg lg:border-l lg:py-16">
                     {light}
                     <div className="w-full min-w-0">
                         <div className="figure-card overflow-hidden">

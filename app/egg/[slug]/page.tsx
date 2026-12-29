@@ -323,7 +323,7 @@ export default async function EggDetailPage({ params }: { params: Promise<{ slug
                             ? <div className="readme mt-6 max-w-measure"><Markdown source={egg.readme} /></div>
                             : <p className="mt-6 text-note text-fg-faint">{t('no_readme')}</p>}
                     </div>
-                    <div className="min-w-0 border-t border-hairline lg:border-t-0 lg:border-l">
+                    <div className="min-w-0 lg:border-l">
                         <div className="pad-cell">
                             <h2 className="font-display text-title">{t('changes')}</h2>
                             <ol className="mt-5 divide-y divide-hairline border-y border-hairline">
