@@ -139,7 +139,10 @@ function makeChangesReader(src, source) {
     const cache = new Map();
     return (rel) => {
         if (cache.has(rel)) return cache.get(rel);
-        const entries = git(['log', '-n', '10', `--format=${fmt}`, '--', rel], gitRoot)
+        // --full-history walks through `-s ours` merges so upstream commits for
+        // presets added by the old sync workflow are not dropped by history
+        // simplification; --no-merges hides merge commits that never edited rel.
+        const entries = git(['log', '--full-history', '--no-merges', '-n', '10', `--format=${fmt}`, '--', rel], gitRoot)
             .split('\n').filter(Boolean).map((line) => {
                 const [sha, iso, author, title] = line.split('\x1f');
                 const repo = upstreamShas.has(sha) ? upstreamRepo : forkRepo;
