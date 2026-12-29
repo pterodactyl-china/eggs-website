@@ -128,9 +128,13 @@ function makeChangesReader(src, source) {
     const upstreamRepo = source.upstream;
     const firstLocalize = git(['log', '--grep=^chore: localize eggs', '--format=%H', '--reverse', '-n', '1'], gitRoot);
     const boundary = firstLocalize ? git(['rev-parse', `${firstLocalize}^`], gitRoot) : '';
-    // Every SHA reachable from the pre-localization boundary exists upstream;
-    // fork commits (including `-s ours` upstream merges) are all outside it.
-    const upstreamShas = new Set(boundary ? git(['rev-list', boundary], gitRoot).split('\n').filter(Boolean) : []);
+    // Every SHA reachable from the pre-localization boundary or a merge's
+    // second parent exists upstream (including presets merged later with their
+    // own commit history); fork-only commits are all outside those roots.
+    const mergeParents = git(['log', '--merges', '--format=%P'], gitRoot)
+        .split('\n').filter(Boolean).flatMap((line) => line.trim().split(/\s+/).slice(1));
+    const upstreamRoots = [...new Set([boundary, ...mergeParents].filter(Boolean))];
+    const upstreamShas = new Set(upstreamRoots.length ? git(['rev-list', ...upstreamRoots], gitRoot).split('\n').filter(Boolean) : []);
     const fmt = '%H%x1f%aI%x1f%an%x1f%s';
     const cache = new Map();
     return (rel) => {
