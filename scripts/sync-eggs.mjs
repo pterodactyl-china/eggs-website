@@ -116,36 +116,40 @@ function git(args, cwd) {
 }
 
 /**
- * Official "Changes" blocks list the upstream commits that touched the egg file
- * (commit title, date, author, short SHA). The localized forks keep the full
- * upstream history plus our own localization commits on top, so we stop at the
- * first localization commit and read only the upstream part. Files added after
- * that boundary fall back to their commit in the localized fork.
+ * "Changes" lists the recent commits that touched the egg file in our localized
+ * fork — upstream commits as well as our own localization, mirror and PR fixes.
+ * Each entry links to the repository that actually owns its SHA: commits
+ * reachable from the pre-localization boundary exist upstream, while later
+ * fork-only commits link to pterodactyl-china/* (an upstream URL would 404).
  */
 function makeChangesReader(src, source) {
     const gitRoot = git(['rev-parse', '--show-toplevel'], src) || src;
+    const forkRepo = source.repo.replace('https://github.com/', '');
+    const upstreamRepo = source.upstream;
     const firstLocalize = git(['log', '--grep=^chore: localize eggs', '--format=%H', '--reverse', '-n', '1'], gitRoot);
     const boundary = firstLocalize ? git(['rev-parse', `${firstLocalize}^`], gitRoot) : '';
+    // Every SHA reachable from the pre-localization boundary exists upstream;
+    // fork commits (including `-s ours` upstream merges) are all outside it.
+    const upstreamShas = new Set(boundary ? git(['rev-list', boundary], gitRoot).split('\n').filter(Boolean) : []);
     const fmt = '%H%x1f%aI%x1f%an%x1f%s';
-    const parse = (out, repo) => out.split('\n').filter(Boolean).map((line) => {
-        const [sha, iso, author, title] = line.split('\x1f');
-        const time = toShanghaiIso(iso);
-        return {
-            sha,
-            url: `https://github.com/${repo}/commit/${sha}`,
-            title,
-            time,
-            date: time.slice(0, 10),
-            author,
-            short_sha: sha.slice(0, 7),
-        };
-    });
     const cache = new Map();
     return (rel) => {
         if (cache.has(rel)) return cache.get(rel);
-        const range = boundary ? [boundary] : [];
-        let entries = parse(git(['log', '-n', '10', `--format=${fmt}`, ...range, '--', rel], gitRoot), source.upstream);
-        if (!entries.length) entries = parse(git(['log', '-n', '3', `--format=${fmt}`, '--', rel], gitRoot), source.fork || source.repo.replace('https://github.com/', ''));
+        const entries = git(['log', '-n', '10', `--format=${fmt}`, '--', rel], gitRoot)
+            .split('\n').filter(Boolean).map((line) => {
+                const [sha, iso, author, title] = line.split('\x1f');
+                const repo = upstreamShas.has(sha) ? upstreamRepo : forkRepo;
+                const time = toShanghaiIso(iso);
+                return {
+                    sha,
+                    url: `https://github.com/${repo}/commit/${sha}`,
+                    title,
+                    time,
+                    date: time.slice(0, 10),
+                    author,
+                    short_sha: sha.slice(0, 7),
+                };
+            });
         cache.set(rel, entries);
         return entries;
     };
@@ -230,7 +234,7 @@ for (const source of SOURCES) {
                 issue_url: issueUrl,
                 readme,
                 changes: readChanges(rel),
-                changes_url: `https://github.com/${source.upstream}/commits/main/${rel.split('/').map(encodeURIComponent).join('/')}`,
+                changes_url: `${source.repo}/commits/${BRANCH}/${rel.split('/').map(encodeURIComponent).join('/')}`,
                 updated_at: toShanghaiIso(egg.exported_at || st.mtime.toISOString()),
                 size: formatSize(Buffer.byteLength(raw)),
             });
