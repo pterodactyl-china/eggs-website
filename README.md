@@ -82,11 +82,11 @@ python -m http.server 4173 -d out
 
 ## 全自动化链路
 
-三个 egg 仓库各有一个 `upstream-sync.yml`（每天 04:17 / 04:37 / 04:57 UTC，也可手动触发），只从 `pterodactyl/<repo>` 复制本仓库尚不存在的新文件，不覆盖已汉化的内容；新文件随后调用本仓库的汉化、README 汉化、Docker 镜像与 GitHub 下载源脚本处理，并以组织密钥 `WEB_PAT` 推送回 `main`。完整链路：
+三个 egg 仓库各有一个 `upstream-sync.yml`（每天 04:17 / 04:37 / 04:57 UTC，也可手动触发），把 `pterodactyl/<repo>` 的真实合并历史并入本仓库以保留每个预设自身的上游提交日志，随后恢复所有已存在的汉化文件，确保中文名称、README 与国内镜像不被覆盖；仅对新增文件调用本仓库的汉化、README 汉化、Docker 镜像与 GitHub 下载源脚本处理，并以组织密钥 `WEB_PAT` 推送回 `main`。完整链路：
 
 ```text
 pterodactyl/{game,application,generic}-eggs
-        │ upstream-sync.yml（每日定时，仅新增文件 → 汉化 → 镜像）
+        │ upstream-sync.yml（每日定时，合并上游历史 → 恢复汉化 → 仅新增文件汉化/镜像）
         ▼
 pterodactyl-china/{game,application,generic}-eggs
         │ websync.yml（push main → repository_dispatch eggs-sync，需 WEB_PAT）
