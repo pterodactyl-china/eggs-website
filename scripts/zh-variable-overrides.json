@@ -294,5 +294,9 @@
   "steamport": "Steam 端口",
   "npcstream": "NPC 流送距离",
   "imgur api id": "Imgur API ID",
-  "imgur secret": "Imgur 密钥"
+  "imgur secret": "Imgur 密钥",
+  "Match": "文件匹配",
+  "match": "文件匹配",
+  "MATCH": "文件匹配",
+  "[V+] MATCH": "[V+] 文件匹配"
 }
