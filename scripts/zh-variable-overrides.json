@@ -298,5 +298,11 @@
   "Match": "文件匹配",
   "match": "文件匹配",
   "MATCH": "文件匹配",
-  "[V+] MATCH": "[V+] 文件匹配"
+  "[V+] MATCH": "[V+] 文件匹配",
+  "Master key": "主密钥",
+  "Release branch": "发布分支",
+  "Wine": "Wine",
+  "[WINE] WINETRICKS_RUN": "[WINE] WINETRICKS_RUN",
+  "[WINE] WINEDEBUG": "[WINE] WINEDEBUG",
+  "[WINE] XVFB": "[WINE] XVFB"
 }
